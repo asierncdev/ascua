@@ -1,4 +1,4 @@
-// Copia en JavaScript de las reglas del servidor, solo para la demo sin servidor.
+// Copia en JavaScript de las reglas del servidor, para la demo y la versión de móvil, que no usan servidor.
 // construir.py le inyecta las constantes de Python (C); tests/test_demo.py compara ambos.
 function crearMotor(C, leer, guardar) {
   const M = ["kcal", "proteina", "hidratos", "grasa"];
@@ -89,6 +89,18 @@ function crearMotor(C, leer, guardar) {
     api,
     vacia: () => !S.perfil,
     reiniciar() { S = vacio(); guardar(S); },
+    copia: () => JSON.stringify({ app: "ascua", version: 1, datos: S }),
+    restaurar(texto) {
+      const mal = () => falla("Ese archivo no es una copia de Ascua");
+      let d; try { d = JSON.parse(texto); } catch { mal(); }
+      const x = d?.app === "ascua" && d.datos, num = v => Number.isFinite(v);
+      if (!x?.perfil || !C.constante[x.perfil.genero] || !C.actividad[x.perfil.actividad] || !C.ajuste[x.perfil.objetivo]
+        || !["edad", "altura", "peso"].every(k => num(x.perfil[k])) || !x.objetivos || !Array.isArray(x.propios) || !Array.isArray(x.entradas)
+        || ![...x.entradas, ...x.propios].every(e => typeof e.nombre === "string" && M.every(m => num(e[m])))
+        || !x.entradas.every(e => num(e.id) && num(e.gramos) && /^\d{4}-\d\d-\d\d$/.test(e.dia))
+        || !x.propios.every(a => num(a.racion_g)) || !Object.values(x.objetivos).every(o => M.every(m => num(o[m])))) mal();
+      S = { ...vacio(), ...x, extra: 0, id: 1 + Math.max(Number(x.id) || 0, ...x.entradas.map(e => e.id)) }; guardar(S);
+    },
     etapaSiguiente(hoy) {
       const j = estado(hoy, hoy).juego;
       S.extra += (j.proxima_etapa ? tope(j.proxima_etapa.nivel) : S.extra ? j.xp - S.extra : j.xp) - j.xp;

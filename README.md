@@ -49,11 +49,14 @@ responde en el propio ordenador.
 Dos reglas que conviene mantener: ninguna misión premia comer menos y la mascota
 nunca enferma ni muere. La experiencia se calcula a partir del diario, no se guarda.
 
-## Demo sin servidor
+## Versión de móvil, sin servidor
 
-`python demo/construir.py` genera `demo/ascua-demo.html`, la app en un solo archivo
-para enseñarla. Sus reglas están repetidas en `demo/motor.js`: si cambias las del
-servidor, cámbialas también ahí. Una prueba comprueba que coinciden.
+La carpeta `docs/` es la app completa para el móvil: GitHub Pages la publica y los
+datos se quedan en el teléfono. No se sincroniza entre dispositivos.
+
+`python demo/construir.py` regenera `docs/` y la demo a partir de `static/` y `app/`:
+ejecútalo después de cada cambio. Las reglas están repetidas en `demo/motor.js`; si
+cambias las del servidor, cámbialas también ahí. Una prueba comprueba que coinciden.
 
 ## Pruebas
 
