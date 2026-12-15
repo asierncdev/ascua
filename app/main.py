@@ -97,7 +97,7 @@ def estado(dia: date, hoy: date):
     return {
         "perfil": perfil, "objetivo": objetivo, "gasto": actual["gasto"], "aviso": actual["aviso"],
         "entradas": entradas,
-        "total": {m: round(sum(e[m] for e in entradas), 1) for m in MACROS},
+        "total": {m: nutrition.redondear(sum(e[m] for e in entradas), 1) for m in MACROS},
         "misiones": game.misiones_del_dia(entradas, objetivo, dia < hoy),
         "juego": game.estado(xp),
         "dias": len(por_dia),
@@ -156,7 +156,7 @@ def apuntar(e: Entrada):
         if not a:
             raise HTTPException(404, "Ese alimento no existe")
         fijar_objetivo(con, e.dia, nutrition.objetivo_diario(perfil))
-        valores = [round(a[m] * e.gramos / 100, 1) for m in MACROS]
+        valores = [nutrition.redondear(a[m] * e.gramos / 100, 1) for m in MACROS]
         cur = con.execute(
             "INSERT INTO entradas(dia,comida,nombre,grupo,gramos,kcal,proteina,hidratos,grasa)"
             " VALUES (?,?,?,?,?,?,?,?,?)",

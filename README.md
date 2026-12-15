@@ -49,6 +49,12 @@ responde en el propio ordenador.
 Dos reglas que conviene mantener: ninguna misión premia comer menos y la mascota
 nunca enferma ni muere. La experiencia se calcula a partir del diario, no se guarda.
 
+## Demo sin servidor
+
+`python demo/construir.py` genera `demo/ascua-demo.html`, la app en un solo archivo
+para enseñarla. Sus reglas están repetidas en `demo/motor.js`: si cambias las del
+servidor, cámbialas también ahí. Una prueba comprueba que coinciden.
+
 ## Pruebas
 
     pip install -r requirements-dev.txt

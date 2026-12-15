@@ -5,6 +5,8 @@ volver a apuntar un alimento no da puntos extra. Ninguna misión premia comer me
 la de calorías exige llegar al objetivo tanto como no pasarse, y solo se valora
 cuando el día ha terminado.
 """
+from .nutrition import redondear
+
 MISIONES = {
     "primer": ("Enciende el fuego", "Apunta tu primera comida del día", 20),
     "comidas": ("Tres leños", "Apunta algo en tres comidas distintas", 30),
@@ -24,7 +26,7 @@ def misiones_del_dia(entradas, objetivo, cerrado):
         "primer": (min(len(entradas), 1), 1),
         "comidas": (min(comidas, 3), 3),
         "verde": (min(verdes, 2), 2),
-        "proteina": (min(round(prot), objetivo["proteina"]), objetivo["proteina"]),
+        "proteina": (min(redondear(prot), objetivo["proteina"]), objetivo["proteina"]),
     }
     en_rango = 0.9 * objetivo["kcal"] <= kcal <= 1.1 * objetivo["kcal"]
     salida = []

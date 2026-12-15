@@ -1,10 +1,17 @@
 """Cálculo del objetivo diario. Fórmula de Mifflin-St Jeor (1990), para adultos."""
+from math import floor
 
 ACTIVIDAD = {"sedentario": 1.2, "ligero": 1.375, "moderado": 1.55, "alto": 1.725}
 AJUSTE = {"perder": 0.85, "mantener": 1.0, "ganar": 1.10}
 PROTEINA_POR_KG = {"perder": 1.6, "mantener": 1.2, "ganar": 1.6}
 MINIMO = {"hombre": 1500, "mujer": 1200, "otro": 1350}
 CONSTANTE = {"hombre": 5, "mujer": -161, "otro": -78}  # «otro»: punto medio
+
+
+def redondear(x, d=0):
+    """Los «,5» siempre hacia arriba (round() de Python los lleva al par más cercano)."""
+    v = floor(x * 10**d + 0.5)
+    return v / 10**d if d else v
 
 
 def imc(peso, altura):
@@ -37,8 +44,8 @@ def objetivo_diario(p: dict) -> dict:
     # Con un peso alto, la proteína se calcula sobre el peso equivalente a un IMC de 25.
     peso_ref = min(p["peso"], 25 * (p["altura"] / 100) ** 2)
     prot = peso_ref * PROTEINA_POR_KG[meta]
-    kcal = round(kcal / 10) * 10
+    kcal = redondear(kcal / 10) * 10
     grasa = kcal * 0.30 / 9
     hidratos = (kcal - prot * 4 - grasa * 9) / 4
-    return {"kcal": kcal, "proteina": round(prot), "hidratos": round(max(hidratos, 0)),
-            "grasa": round(grasa), "gasto": round(gasto), "aviso": aviso}
+    return {"kcal": kcal, "proteina": redondear(prot), "hidratos": redondear(max(hidratos, 0)),
+            "grasa": redondear(grasa), "gasto": redondear(gasto), "aviso": aviso}

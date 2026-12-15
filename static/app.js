@@ -10,6 +10,7 @@ const vista = $("#vista"), hoja = $("#hoja"), barra = $("#barra");
 let dia = hoy(), ultimoHoy = dia, pantalla = "hoy", datos = null, parar = () => {}, turno = 0;
 
 async function api(ruta, metodo = "GET", cuerpo) {
+  if (globalThis.ASCUA_API) return globalThis.ASCUA_API(ruta, metodo, cuerpo); // demo sin servidor
   let r;
   try {
     r = await fetch("/api/" + ruta, { method: metodo, headers: { "Content-Type": "application/json" }, body: cuerpo && JSON.stringify(cuerpo) });
@@ -220,5 +221,5 @@ document.addEventListener("visibilitychange", () => {
   if (dia === ultimoHoy) dia = hoy(); // ha pasado la medianoche con la app abierta
   ultimoHoy = hoy(); cargar();
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-cargar();
+if (!globalThis.ASCUA_API && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+Promise.resolve(globalThis.ASCUA_INICIO?.(hoy())).then(cargar);

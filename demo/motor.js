@@ -1,0 +1,98 @@
+// Copia en JavaScript de las reglas del servidor, solo para la demo sin servidor.
+// construir.py le inyecta las constantes de Python (C); tests/test_demo.py compara ambos.
+function crearMotor(C, leer, guardar) {
+  const M = ["kcal", "proteina", "hidratos", "grasa"];
+  const r1 = x => Math.round(x * 10) / 10;
+  const llano = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const vacio = () => ({ perfil: null, propios: [], entradas: [], objetivos: {}, id: 1, extra: 0 });
+  let S = leer() || vacio();
+  const alimentos = () => [...S.propios, ...C.foods];
+  const falla = t => { throw new Error(t); };
+
+  function objetivo(p) {
+    const bmr = 10 * p.peso + 6.25 * p.altura - 5 * p.edad + C.constante[p.genero];
+    const gasto = bmr * C.actividad[p.actividad];
+    let meta = p.objetivo, aviso = null;
+    if (meta === "perder" && p.peso / (p.altura / 100) ** 2 < 18.5) {
+      meta = "mantener";
+      aviso = "Tu peso ya es bajo para tu altura, así que el objetivo se calcula para mantenerlo. Si quieres perder peso, consúltalo antes con tu médico.";
+    }
+    const suelo = Math.max(bmr, C.minimo[p.genero]);
+    let kcal = gasto * C.ajuste[meta];
+    if (kcal < suelo) {
+      kcal = suelo;
+      if (meta === "perder") aviso = "Hemos subido el objetivo hasta el mínimo diario que la app considera prudente.";
+    }
+    const prot = Math.min(p.peso, 25 * (p.altura / 100) ** 2) * C.proteina[meta];
+    kcal = Math.round(kcal / 10) * 10;
+    const grasa = kcal * .3 / 9;
+    return { kcal, proteina: Math.round(prot), hidratos: Math.round(Math.max((kcal - prot * 4 - grasa * 9) / 4, 0)), grasa: Math.round(grasa), gasto: Math.round(gasto), aviso };
+  }
+  const suma = (es, m) => es.reduce((s, e) => s + e[m], 0);
+  function misiones(es, o, cerrado) {
+    const kcal = suma(es, "kcal"), verdes = es.filter(e => ["fruta", "verdura"].includes(e.grupo) && e.gramos >= 60).length;
+    const pr = { primer: [Math.min(es.length, 1), 1], comidas: [Math.min(new Set(es.map(e => e.comida)).size, 3), 3],
+      verde: [Math.min(verdes, 2), 2], proteina: [Math.min(Math.round(suma(es, "proteina")), o.proteina), o.proteina] };
+    return Object.entries(C.misiones).map(([clave, [nombre, texto, xp]]) => {
+      const p = pr[clave] || null;
+      return { clave, nombre, texto, xp, progreso: p, hecha: p ? p[0] >= p[1] : cerrado && .9 * o.kcal <= kcal && kcal <= 1.1 * o.kcal };
+    });
+  }
+  const tope = n => 50 * n * (n - 1);
+  function juego(xp) {
+    let nivel = 1; while (xp >= tope(nivel + 1)) nivel++;
+    let etapa = 0; C.etapas.forEach(([n], i) => { if (nivel >= n) etapa = i; });
+    const s = C.etapas[etapa + 1];
+    return { xp, nivel, xp_nivel: xp - tope(nivel), xp_siguiente: tope(nivel + 1) - tope(nivel), etapa, nombre_etapa: C.etapas[etapa][1], proxima_etapa: s ? { nivel: s[0], nombre: s[1] } : null };
+  }
+  function estado(dia, hoy) {
+    if (!S.perfil) return { perfil: null };
+    const actual = objetivo(S.perfil), dias = {};
+    for (const e of S.entradas) (dias[e.dia] ||= []).push(e);
+    let xp = S.extra;
+    for (const d in dias) for (const m of misiones(dias[d], S.objetivos[d] || actual, d < hoy)) if (m.hecha) xp += m.xp;
+    const es = dias[dia] || [], o = S.objetivos[dia] || actual;
+    return { perfil: S.perfil, objetivo: Object.fromEntries(M.map(m => [m, o[m]])), gasto: actual.gasto, aviso: actual.aviso, entradas: es,
+      total: Object.fromEntries(M.map(m => [m, r1(suma(es, m))])), misiones: misiones(es, o, dia < hoy), juego: juego(xp), dias: Object.keys(dias).length };
+  }
+  async function api(ruta, metodo = "GET", b) {
+    const u = new URL(ruta, "http://x/"), q = u.searchParams, via = metodo + " " + u.pathname.split("/")[1];
+    if (via === "GET estado") return structuredClone(estado(q.get("dia"), q.get("hoy")));
+    if (via === "GET alimentos") {
+      const t = llano(q.get("q") || ""), ps = t.split(/\s+/).filter(Boolean), usos = {};
+      for (const e of S.entradas) usos[e.nombre] = (usos[e.nombre] || 0) + 1;
+      const clave = a => llano(a.nombre).startsWith(t.trim()) ? 0 : 1;
+      return alimentos().filter(a => ps.every(p => llano(a.nombre).includes(p)))
+        .sort((a, c) => (usos[c.nombre] || 0) - (usos[a.nombre] || 0) || clave(a) - clave(c)).slice(0, 40);
+    }
+    let res = null;
+    if (via === "PUT perfil") {
+      S.perfil = b; res = objetivo(b); S.objetivos[q.get("hoy")] = res;
+    } else if (via === "POST alimentos") {
+      const nombre = b.nombre.trim();
+      if (!nombre) falla("Escribe un nombre");
+      if (b.proteina + b.hidratos + b.grasa > 101) falla("La suma de proteína, hidratos y grasa no puede pasar de 100 g");
+      if (alimentos().some(a => llano(a.nombre) === llano(nombre))) falla("Ya existe un alimento con ese nombre");
+      res = { ...b, nombre, id: "p" + S.id++, grupo: "propio", racion: "1 ración", propio: 1 }; S.propios.push(res);
+    } else if (via === "POST entradas") {
+      const a = alimentos().find(x => x.id === b.alimento_id) || falla("Ese alimento no existe");
+      S.objetivos[b.dia] ||= objetivo(S.perfil);
+      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos };
+      for (const m of M) e[m] = r1(a[m] * b.gramos / 100);
+      S.entradas.push(e); res = { id: e.id };
+    } else if (via === "DELETE entradas") {
+      const id = Number(u.pathname.split("/")[2]); S.entradas = S.entradas.filter(e => e.id !== id);
+    }
+    guardar(S); return res;
+  }
+  return {
+    api,
+    vacia: () => !S.perfil,
+    reiniciar() { S = vacio(); guardar(S); },
+    etapaSiguiente(hoy) {
+      const j = estado(hoy, hoy).juego;
+      S.extra += (j.proxima_etapa ? tope(j.proxima_etapa.nivel) : S.extra ? j.xp - S.extra : j.xp) - j.xp;
+      guardar(S);
+    },
+  };
+}
