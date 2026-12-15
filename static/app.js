@@ -141,7 +141,7 @@ function pintarPerfil(nuevo) {
   <p class="nota" style="margin-top:1rem">Es una estimación para adultos sanos. Si tienes una enfermedad, estás embarazada o has tenido problemas con la comida, consulta antes con un profesional.</p></section>`;
   if (!nuevo && !globalThis.ASCUA_SIN_ESCANER) {
     const c = leerClave();
-    vista.insertAdjacentHTML("beforeend", `<section><h2>Escáner de fotos</h2><p>${c ? `Activado, con la clave que termina en ${esc(c.slice(-4))}.` : "Necesita una clave de la API de Claude. El código de barras funciona sin ella."}</p>
+    vista.insertAdjacentHTML("beforeend", `<section><h2>Escáner de fotos</h2><p>${c ? `Activado, con la clave que termina en ${esc(c.slice(-4))}.` : "Necesita una clave gratuita de Groq. El código de barras funciona sin ella."}</p>
       <div class="escaner" style="margin-top:.75rem"><button class="secundario" id="poner-clave">${c ? "Cambiar la clave" : "Poner la clave"}</button>${c ? `<button class="secundario" id="borrar-clave">Borrar la clave</button>` : ""}</div></section>`);
     $("#poner-clave").onclick = () => pedirClave(() => { hoja.close(); pintar(); });
     if (c) $("#borrar-clave").onclick = () => { borrarClave(); pintar(); avisar("Clave borrada de este móvil"); };
@@ -339,9 +339,9 @@ async function asegurarAlimento(a) {
 
 function pedirClave(despues) {
   hoja.innerHTML = `<div class="hoja">${cabeza("Activa el escáner")}
-    <p>Para reconocer la comida de una foto hace falta una clave de la API de Claude. Se paga por uso, aparte de cualquier suscripción.</p>
-    <ol class="pasos"><li>Entra en <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> y añade algo de saldo.</li><li>Pon un límite de gasto mensual.</li><li>Crea una clave solo para Ascua y pégala aquí.</li></ol>
-    <form><label for="clave">Clave</label><input id="clave" name="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-" required>
+    <p>Las fotos las analiza una IA gratuita de Groq. Solo necesitas una cuenta, sin tarjeta.</p>
+    <ol class="pasos"><li>Entra en <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> y crea una cuenta.</li><li>Pulsa Create API Key y ponle de nombre Ascua.</li><li>Copia la clave y pégala aquí.</li></ol>
+    <form><label for="clave">Clave</label><input id="clave" name="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gsk_" required>
     <p class="nota" style="margin-top:.5rem">Se guarda solo en este móvil y no entra en las copias. No la compartas con nadie.</p>
     <p class="error" role="alert"></p><button class="principal">Guardar clave</button></form></div>`;
   $("form", hoja).onsubmit = async ev => {
@@ -370,7 +370,7 @@ function escanearPlato(comida) {
     try { lienzo = await reducir(archivo, 1280); } catch (e) { if (mio === escaneo) $(".error", hoja).textContent = e.message; return; }
     if (mio !== escaneo) return;
     $("#previa").innerHTML = `<img class="foto" alt="Tu foto" src="${lienzo.toDataURL("image/jpeg", .7)}"><form><label for="nota">¿Algo que la foto no muestre? (opcional)</label><input id="nota" maxlength="200" autocomplete="off" placeholder="Dos cucharadas de aceite"><button class="principal">Analizar foto</button></form>
-      <p class="nota" style="margin-top:.75rem">La foto se envía a Claude para analizarla. Ascua no la guarda.</p>`;
+      <p class="nota" style="margin-top:.75rem">La foto se envía a Groq, en Estados Unidos, para analizarla. Ascua no la guarda.</p>`;
     $("#previa form").onsubmit = async ev => {
       ev.preventDefault();
       const b = $("#previa .principal"), yo = ++escaneo; b.disabled = true; b.textContent = "Analizando, tarda unos segundos"; $(".error", hoja).textContent = ""; $("#otra-clave")?.remove();

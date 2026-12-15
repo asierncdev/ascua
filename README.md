@@ -61,10 +61,10 @@ cambias las del servidor, cámbialas también ahí. Una prueba comprueba que coi
 
 ## Escáner
 
-- **Foto del plato:** `static/ia.js` llama a la API de Claude desde el propio móvil, con
-  la clave de cada uno. La clave se guarda en ese navegador y no entra en el repo ni en las
+- **Foto del plato:** `static/ia.js` llama a [Groq](https://console.groq.com) (plan gratuito, modelo
+  Qwen 3.8 27B) desde el propio móvil, con la clave de cada uno. La clave se guarda en ese navegador y no entra en el repo ni en las
   copias. Otra web publicada en el mismo dominio `github.io` podría leerla: usa una clave
-  solo para Ascua, con límite de gasto.
+  solo para Ascua. El modelo está en fase de prueba en Groq; si lo retiran, se cambia en `MODELO`.
 - **Código de barras:** se lee en el móvil con [zxing-wasm](https://github.com/Sec-ant/zxing-wasm)
   (MIT) y los datos son de [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL).
 
