@@ -8,6 +8,7 @@
 import base64
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -67,6 +68,7 @@ $("#cero").onclick = () => { motor.reiniciar(); datos = null; dia = hoy(); panta
 CABECERA_MOVIL = """<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Ascua</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.anthropic.com https://world.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1B3C9E">
 <meta name="robots" content="noindex">
@@ -144,10 +146,11 @@ def construir(movil=False):
     css = re.sub(r"url\((fonts/[\w-]+\.woff2)\)", lambda m: f"url(data:font/woff2;base64,{b64(m[1])})", css)
     css = css.replace("url(azulejo.svg)", f"url(data:image/svg+xml;base64,{b64('azulejo.svg')})")
     mascota = (est / "mascota.js").read_text("utf-8").replace("export function", "function")
-    app = re.sub(r"^import .*\n", "", (est / "app.js").read_text("utf-8"))
+    ia = re.sub(r"^export ", "", (est / "ia.js").read_text("utf-8"), flags=re.M)
+    app = re.sub(r"^import .*\n", "", (est / "app.js").read_text("utf-8"), flags=re.M)
     datos = json.dumps(constantes(), ensure_ascii=False).replace("</", "<\\/")
     js = [f"const CONSTANTES = {datos};", (RAIZ / "demo/motor.js").read_text("utf-8"),
-          (RAIZ / "demo/movil.js" if movil else RAIZ / "demo/demo.js").read_text("utf-8"), mascota, app]
+          (RAIZ / "demo/movil.js" if movil else RAIZ / "demo/demo.js").read_text("utf-8"), mascota, ia, app]
     cuerpo = CUERPO.replace(TIRA_DEMO, TIRA_MOVIL) if movil else CUERPO
     return ((CABECERA_MOVIL if movil else CABECERA) + css + TIRA + cuerpo + "\n".join(js)
             + (FINAL_MOVIL if movil else FINAL))
@@ -162,6 +165,7 @@ def construir_docs():
     m = json.loads((est / "manifest.webmanifest").read_text("utf-8"))
     m["start_url"] = m["scope"] = "./"
     (docs / "manifest.webmanifest").write_text(json.dumps(m, ensure_ascii=False), "utf-8")
+    shutil.copytree(est / "zxing", docs / "zxing", dirs_exist_ok=True)
     for n in ("icono-192.png", "icono-512.png"):
         (docs / n).write_bytes((est / n).read_bytes())
 

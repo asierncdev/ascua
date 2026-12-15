@@ -2,6 +2,7 @@ const motor = crearMotor(CONSTANTES,
   () => { try { return JSON.parse(localStorage.getItem("ascua-demo")); } catch { return null; } },
   s => { try { localStorage.setItem("ascua-demo", JSON.stringify(s)); } catch {} });
 globalThis.ASCUA_API = motor.api;
+globalThis.ASCUA_SIN_ESCANER = true;
 globalThis.ASCUA_INICIO = async hoy => {
   let visto; try { visto = localStorage.getItem("ascua-demo"); } catch {}
   if (visto || !motor.vacia()) return;

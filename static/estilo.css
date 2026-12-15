@@ -123,3 +123,24 @@ th:first-child,td:first-child{text-align:left}
 .consejo{background:var(--junta);padding:.75rem 1rem;margin-top:1rem}
 #aviso{position:fixed;inset:calc(env(safe-area-inset-top) + 1rem) 1rem auto;max-width:24rem;margin:auto;background:var(--tinta);color:#fff;border:3px solid var(--llama);padding:.75rem 1rem;font-weight:600;visibility:hidden}
 #aviso.ver{visibility:visible}
+
+.escaner{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.escaner .principal{margin-top:0}
+.escaner label{margin:0;display:grid;place-items:center;text-align:center;cursor:pointer;min-height:3.25rem}
+.escaner+p,.hoja>p+.escaner{margin-top:1rem}
+.oculto{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
+.foto{display:block;width:100%;max-height:16rem;object-fit:cover;margin-top:1rem}
+.junto{display:flex;gap:.5rem}
+.junto button{min-height:3rem}
+.pasos{padding-left:1.25rem;margin:1rem 0 0}
+.pasos li{margin-bottom:.375rem}
+a{color:var(--cobalto)}
+.encaje{background:var(--junta);padding:.875rem 1rem;border-left:8px solid var(--cobalto)}
+.encaje.muy_bien{border-color:#2E8B57}
+.encaje.con_medida{border-color:var(--llama)}
+.encaje b{font:400 1.5rem/1.2 Jersey}
+.vistos li{display:grid;grid-template-columns:1fr 2.75rem;gap:.25rem .5rem;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--junta)}
+.gramos input{width:6rem}
+.vistos .kcal{grid-column:1/-1;font-weight:650}
+.estado{margin-top:1rem;font-weight:650}
+.estado:empty{display:none}

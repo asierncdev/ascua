@@ -1,4 +1,5 @@
 import { dibujar } from "./mascota.js";
+import { ENCAJES, analizarFoto, borrarClave, buscarProducto, codigoValido, guardarClave, leerClave, leerCodigo, reducir } from "./ia.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -138,6 +139,13 @@ function pintarPerfil(nuevo) {
   </form>
   ${nuevo ? "" : `<div class="consejo"><b>${n(datos.gasto)} kcal</b> es lo que gastas al día, aproximadamente.${datos.aviso ? ` ${esc(datos.aviso)}` : ""}</div>`}
   <p class="nota" style="margin-top:1rem">Es una estimación para adultos sanos. Si tienes una enfermedad, estás embarazada o has tenido problemas con la comida, consulta antes con un profesional.</p></section>`;
+  if (!nuevo && !globalThis.ASCUA_SIN_ESCANER) {
+    const c = leerClave();
+    vista.insertAdjacentHTML("beforeend", `<section><h2>Escáner de fotos</h2><p>${c ? `Activado, con la clave que termina en ${esc(c.slice(-4))}.` : "Necesita una clave de la API de Claude. El código de barras funciona sin ella."}</p>
+      <div class="escaner" style="margin-top:.75rem"><button class="secundario" id="poner-clave">${c ? "Cambiar la clave" : "Poner la clave"}</button>${c ? `<button class="secundario" id="borrar-clave">Borrar la clave</button>` : ""}</div></section>`);
+    $("#poner-clave").onclick = () => pedirClave(() => { hoja.close(); pintar(); });
+    if (c) $("#borrar-clave").onclick = () => { borrarClave(); pintar(); avisar("Clave borrada de este móvil"); };
+  }
   if (nuevo) parar = dibujar($(".horno"), 0, false);
   $("form", vista).onsubmit = async ev => {
     ev.preventDefault();
@@ -264,7 +272,8 @@ function comidaPorHora() { const h = new Date().getHours(); return h < 12 ? "des
 
 function buscar(comida) {
   hoja.innerHTML = `<div class="hoja">${cabeza("¿Qué has comido?")}
-    <label for="q">Busca un alimento</label><input id="q" type="search" autocomplete="off" placeholder="Pollo, manzana, arroz">
+    <div class="escaner"><button class="principal" id="foto">Foto del plato</button><button class="principal" id="codigo">Código de barras</button></div>
+    <label for="q">O busca un alimento</label><input id="q" type="search" autocomplete="off" placeholder="Pollo, manzana, arroz">
     <ul class="lista"></ul><button class="secundario" id="crear">Crear un alimento con su etiqueta</button></div>`;
   let v = 0;
   const q = $("#q"), lista = $(".lista", hoja);
@@ -280,20 +289,22 @@ function buscar(comida) {
   };
   q.oninput = ir; ir();
   $("#crear").onclick = () => crear(comida, q.value);
+  $("#foto").onclick = () => escanearPlato(comida);
+  $("#codigo").onclick = () => escanearCodigo(comida);
   if (!hoja.open) hoja.showModal();
   hoja.scrollTop = 0;
 }
 
-function cantidad(a, comida) {
+function cantidad(a, comida, extra = "") {
   const r = a.racion_g;
-  hoja.innerHTML = `<div class="hoja">${cabeza(esc(a.nombre))}<form>
+  hoja.innerHTML = `<div class="hoja">${cabeza(esc(a.nombre))}${extra}<form>
     <label for="g">Cantidad en gramos</label><input id="g" type="number" inputmode="decimal" min="1" max="3000" step="any" required value="${r}">
     <div class="fichas">${[.5, 1, 1.5, 2].map(x => `<button type="button" class="secundario" data-g="${Math.round(r * x)}">${x === 1 ? esc(a.racion) : "× " + n(x, 1)}</button>`).join("")}</div>
     <p class="valor"></p><p class="nota" id="m"></p>
     <fieldset><legend>¿Cuándo?</legend>${opciones("comida", COMIDAS, comida || comidaPorHora())}</fieldset>
     ${campoHora()}
     <p class="error" role="alert"></p><button class="principal">Apuntar</button></form>
-    <p class="nota" style="margin-top:1rem">${a.propio ? "Valores que escribiste tú." : "Valores medios orientativos. La marca y la receta los cambian."}</p></div>`;
+    <p class="nota" style="margin-top:1rem">${!a.id ? "Datos de Open Food Facts, una base de datos abierta que rellenan voluntarios. Si algo no cuadra, manda la etiqueta." : a.propio ? "Valores de la etiqueta." : "Valores medios orientativos. La marca y la receta los cambian."}</p></div>`;
   const g = $("#g");
   const ver = () => {
     const f = (Number(g.value) || 0) / 100;
@@ -306,11 +317,140 @@ function cantidad(a, comida) {
     ev.preventDefault();
     const b = $(".principal", hoja); b.disabled = true;
     try {
+      if (!a.id) a = await asegurarAlimento(a);
       await api("entradas", "POST", { dia, comida: new FormData(ev.target).get("comida"), alimento_id: a.id, gramos: Number(g.value), hora: new FormData(ev.target).get("hora") || null });
       hoja.close(); pantalla = "hoy"; cargar();
     } catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
   };
   hoja.scrollTop = 0;
+}
+
+/* ---- Escáner ---- */
+let escaneo = 0, cortar = null;
+hoja.addEventListener("close", () => { escaneo++; cortar?.abort(); cortar = null; });
+const sinEscaner = () => globalThis.ASCUA_SIN_ESCANER && (avisar("El escáner funciona en la app, no en esta demo"), true);
+const queda = () => Math.round(datos.objetivo.kcal - datos.total.kcal);
+const parte = kcal => queda() > 0 ? `${n(kcal)} kcal de las ${n(queda())} que ${dia === hoy() ? "te quedan hoy" : "quedaban ese día"}` : `${n(kcal)} kcal`;
+
+async function asegurarAlimento(a) {
+  const igual = (await api("alimentos?q=" + encodeURIComponent(a.nombre.slice(0, 80)))).find(x => x.nombre.toLowerCase() === a.nombre.toLowerCase());
+  return igual || api("alimentos", "POST", { nombre: a.nombre, kcal: a.kcal, proteina: a.proteina, hidratos: a.hidratos, grasa: a.grasa, racion_g: a.racion_g });
+}
+
+function pedirClave(despues) {
+  hoja.innerHTML = `<div class="hoja">${cabeza("Activa el escáner")}
+    <p>Para reconocer la comida de una foto hace falta una clave de la API de Claude. Se paga por uso, aparte de cualquier suscripción.</p>
+    <ol class="pasos"><li>Entra en <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> y añade algo de saldo.</li><li>Pon un límite de gasto mensual.</li><li>Crea una clave solo para Ascua y pégala aquí.</li></ol>
+    <form><label for="clave">Clave</label><input id="clave" name="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-" required>
+    <p class="nota" style="margin-top:.5rem">Se guarda solo en este móvil y no entra en las copias. No la compartas con nadie.</p>
+    <p class="error" role="alert"></p><button class="principal">Guardar clave</button></form></div>`;
+  $("form", hoja).onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $("form .principal", hoja), mio = escaneo; b.disabled = true; b.textContent = "Comprobando la clave";
+    try { await guardarClave($("#clave").value); if (mio === escaneo) { avisar("Clave guardada"); despues(); } }
+    catch (e) { if (mio === escaneo) { $(".error", hoja).textContent = e.message; b.disabled = false; b.textContent = "Guardar clave"; } }
+  };
+  if (!hoja.open) hoja.showModal();
+  hoja.scrollTop = 0;
+}
+
+const botonesFoto = `<div class="escaner"><label class="principal" for="camara">Hacer foto</label><label class="secundario" for="galeria">Elegir de la galería</label></div>
+  <input class="oculto" id="camara" type="file" accept="image/*" capture="environment"><input class="oculto" id="galeria" type="file" accept="image/*">`;
+const alElegir = f => hoja.querySelectorAll("[type=file]").forEach(i => i.onchange = () => { const a = i.files[0]; i.value = ""; if (a) f(a); });
+
+function escanearPlato(comida) {
+  if (sinEscaner()) return;
+  if (!leerClave()) return pedirClave(() => escanearPlato(comida));
+  hoja.innerHTML = `<div class="hoja">${cabeza("Foto del plato")}<p>Haz la foto desde arriba, con el plato entero y un cubierto al lado para calcular el tamaño.</p>${botonesFoto}<div id="previa"></div><p class="error" role="alert"></p></div>`;
+  hoja.scrollTop = 0;
+  alElegir(async archivo => {
+    const mio = escaneo;
+    $(".error", hoja).textContent = "";
+    let lienzo;
+    try { lienzo = await reducir(archivo, 1280); } catch (e) { if (mio === escaneo) $(".error", hoja).textContent = e.message; return; }
+    if (mio !== escaneo) return;
+    $("#previa").innerHTML = `<img class="foto" alt="Tu foto" src="${lienzo.toDataURL("image/jpeg", .7)}"><form><label for="nota">¿Algo que la foto no muestre? (opcional)</label><input id="nota" maxlength="200" autocomplete="off" placeholder="Dos cucharadas de aceite"><button class="principal">Analizar foto</button></form>
+      <p class="nota" style="margin-top:.75rem">La foto se envía a Claude para analizarla. Ascua no la guarda.</p>`;
+    $("#previa form").onsubmit = async ev => {
+      ev.preventDefault();
+      const b = $("#previa .principal"), yo = ++escaneo; b.disabled = true; b.textContent = "Analizando, tarda unos segundos"; $(".error", hoja).textContent = ""; $("#otra-clave")?.remove();
+      const corte = cortar = new AbortController(), limite = setTimeout(() => corte.abort(), 90000), o = datos.objetivo, t = datos.total;
+      const meta = { perder: "perder peso", mantener: "mantener el peso", ganar: "ganar masa muscular" }[datos.perfil.objetivo];
+      try {
+        const r = await analizarFoto(lienzo, $("#nota").value.trim(), `Objetivo: ${meta}. Objetivo del día: ${o.kcal} kcal y ${o.proteina} g de proteína. Lleva ya ${Math.round(t.kcal)} kcal y ${Math.round(t.proteina)} g de proteína.`, corte.signal);
+        if (yo === escaneo) resultado(r, comida);
+      } catch (e) {
+        if (yo !== escaneo) return;
+        $(".error", hoja).textContent = e.name === "AbortError" ? "Ha tardado demasiado. Vuelve a intentarlo." : e.message;
+        b.disabled = false; b.textContent = "Analizar foto";
+        if (!leerClave() || /clave no es válida/.test(e.message)) $(".error", hoja).insertAdjacentHTML("afterend", `<button class="secundario" id="otra-clave">Cambiar la clave</button>`), $("#otra-clave").onclick = () => pedirClave(() => escanearPlato(comida));
+      } finally { clearTimeout(limite); }
+    };
+    $("#previa").scrollIntoView({ block: "nearest" });
+  });
+}
+
+function resultado(r, comida) {
+  hoja.innerHTML = `<div class="hoja">${cabeza("Esto es lo que veo")}
+    <div class="encaje ${esc(r.encaje)}"><b>${ENCAJES[r.encaje]}</b><p>${esc(r.motivo)}</p></div>
+    <form><p class="nota" style="margin-top:1rem">Revisa los gramos: por una foto solo se pueden estimar.</p><ul class="vistos">${r.alimentos.map((a, i) => `<li data-i="${i}"><input aria-label="Nombre" name="nombre" maxlength="80" required value="${esc(a.nombre)}"><button type="button" class="quitar" aria-label="Quitar ${esc(a.nombre)}">×</button>
+      <span class="gramos"><input aria-label="Gramos de ${esc(a.nombre)}" name="gramos" type="number" inputmode="decimal" min="1" max="3000" step="any" required value="${a.gramos}"> g${a.confianza === "baja" ? ` <small>cantidad dudosa</small>` : ""}</span><span class="kcal"></span></li>`).join("")}</ul>
+    ${r.duda ? `<p class="consejo">${esc(r.duda)}</p>` : ""}<p class="valor"></p><p class="nota" id="m"></p>
+    <fieldset><legend>¿Cuándo?</legend>${opciones("comida", COMIDAS, comida || comidaPorHora())}</fieldset>${campoHora()}
+    <p class="error" role="alert"></p><button class="principal">Apuntar</button></form></div>`;
+  hoja.scrollTop = 0;
+  const filas = () => [...hoja.querySelectorAll(".vistos li")].map(li => ({ li, a: { ...r.alimentos[li.dataset.i], nombre: $("[name=nombre]", li).value.trim(), gramos: Number($("[name=gramos]", li).value) || 0 } }));
+  const ver = () => {
+    const fs = filas(), s = m => fs.reduce((x, { a }) => x + a[m] * a.gramos / 100, 0);
+    fs.forEach(({ li, a }) => $(".kcal", li).textContent = n(a.kcal * a.gramos / 100) + " kcal");
+    $(".valor", hoja).textContent = n(s("kcal")) + " kcal";
+    $("#m").textContent = `${n(s("proteina"))} g de proteína, ${n(s("hidratos"))} g de hidratos, ${n(s("grasa"))} g de grasa. ${queda() > 0 ? `${dia === hoy() ? "Hoy te quedan" : "Ese día quedaban"} ${n(queda())} kcal.` : ""}`;
+    $("form > .principal", hoja).disabled = !fs.length;
+  };
+  $(".vistos", hoja).oninput = ver;
+  $(".vistos", hoja).onclick = e => { if (e.target.closest(".quitar")) { e.target.closest("li").remove(); ver(); } };
+  ver();
+  $("form", hoja).onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $("form > .principal", hoja), f = new FormData(ev.target); b.disabled = true;
+    try {
+      await api("entradas/varias", "POST", { dia, comida: f.get("comida"), hora: f.get("hora") || null, alimentos: filas().map(({ a: { confianza, ...a } }) => a) });
+      hoja.close(); pantalla = "hoy"; cargar();
+    } catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
+  };
+}
+
+function escanearCodigo(comida) {
+  if (sinEscaner()) return;
+  hoja.innerHTML = `<div class="hoja">${cabeza("Código de barras")}<p>Haz una foto de cerca, con el código recto y bien iluminado.</p>${botonesFoto}
+    <form><label for="numero">O escribe el número</label><div class="junto"><input id="numero" inputmode="numeric" autocomplete="off" maxlength="14" required><button class="secundario">Buscar</button></div></form>
+    <p class="estado" role="status"></p><p class="error" role="alert"></p><div id="alternativa"></div></div>`;
+  hoja.scrollTop = 0;
+  const buscarlo = async obtener => {
+    const yo = ++escaneo, estado = $(".estado", hoja), error = $(".error", hoja);
+    error.textContent = ""; $("#alternativa").innerHTML = ""; estado.textContent = "Leyendo el código";
+    try {
+      const codigo = await obtener();
+      if (yo !== escaneo) return;
+      estado.textContent = `Buscando el ${codigo}`;
+      const p = await buscarProducto(codigo);
+      if (yo !== escaneo) return;
+      if (!p) {
+        estado.textContent = ""; error.textContent = "Ese producto no está en Open Food Facts o le faltan datos.";
+        $("#alternativa").innerHTML = `<button class="secundario">Crearlo con su etiqueta</button>`;
+        $("#alternativa button").onclick = () => crear(comida, "");
+        return;
+      }
+      cantidad(p, comida, `<div class="encaje"><b>${p.nutriscore ? `Nutri-Score ${p.nutriscore}` : "Sin Nutri-Score"}</b><p>${p.nutriscore ? "Va de la A, la mejor calidad nutricional, a la E. " : ""}${p.nova === 4 ? "Es un producto ultraprocesado. " : ""}Una ración son ${parte(p.kcal * p.racion_g / 100)}.</p></div>`);
+    } catch (e) { if (yo === escaneo) { estado.textContent = ""; error.textContent = e.message; } }
+  };
+  alElegir(archivo => buscarlo(() => leerCodigo(archivo)));
+  $("form", hoja).onsubmit = ev => {
+    ev.preventDefault();
+    const c = $("#numero").value.replace(/\D/g, "");
+    if (!codigoValido(c)) { $(".error", hoja).textContent = "Ese número no es correcto. Revisa que no falte ninguna cifra."; return; }
+    buscarlo(async () => c);
+  };
 }
 
 function crear(comida, nombre) {

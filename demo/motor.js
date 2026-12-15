@@ -77,6 +77,11 @@ function crearMotor(C, leer, guardar) {
     }
     return { pesos: Object.keys(S.pesos).sort().map(dia => ({ dia, peso: S.pesos[dia] })), dias };
   }
+  function insertar(b, a, gramos) {
+    const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos, hora: b.hora || null };
+    for (const m of M) e[m] = r1(a[m] * gramos / 100);
+    S.entradas.push(e); return e.id;
+  }
   async function api(ruta, metodo = "GET", b) {
     const u = new URL(ruta, "http://x/"), q = u.searchParams, via = metodo + " " + u.pathname.split("/")[1];
     if (via === "GET estado") return structuredClone(estado(q.get("dia"), q.get("hoy")));
@@ -99,12 +104,13 @@ function crearMotor(C, leer, guardar) {
       if (b.proteina + b.hidratos + b.grasa > 101) falla("La suma de proteína, hidratos y grasa no puede pasar de 100 g");
       if (alimentos().some(a => llano(a.nombre) === llano(nombre))) falla("Ya existe un alimento con ese nombre");
       res = { ...b, nombre, id: "p" + S.id++, grupo: "propio", racion: "1 ración", propio: 1 }; S.propios.push(res);
+    } else if (via === "POST entradas" && ultimo === "varias") {
+      S.objetivos[b.dia] ||= objetivo(S.perfil);
+      res = { ids: b.alimentos.map(a => insertar(b, a, a.gramos)) };
     } else if (via === "POST entradas") {
       const a = alimentos().find(x => x.id === b.alimento_id) || falla("Ese alimento no existe");
       S.objetivos[b.dia] ||= objetivo(S.perfil);
-      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos, hora: b.hora || null };
-      for (const m of M) e[m] = r1(a[m] * b.gramos / 100);
-      S.entradas.push(e); res = { id: e.id };
+      res = { id: insertar(b, a, b.gramos) };
     } else if (via === "DELETE entradas") {
       S.entradas = S.entradas.filter(e => e.id !== Number(ultimo));
     } else if (via === "PUT peso") {

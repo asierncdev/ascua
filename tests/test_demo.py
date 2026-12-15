@@ -20,7 +20,7 @@ from app.main import app  # noqa: E402
 def sin_id(x):
     """Los id se numeran distinto en cada versión; todo lo demás debe coincidir."""
     if isinstance(x, dict):
-        return {k: sin_id(v) for k, v in x.items() if k != "id"}
+        return {k: sin_id(v) for k, v in x.items() if k not in ("id", "ids")}
     return [sin_id(v) for v in x] if isinstance(x, list) else x
 
 
@@ -40,6 +40,10 @@ def test_demo_igual_que_servidor(tmp_path, monkeypatch):
     pasos += [("POST", "ejercicios", dict(dia=str(d), tipo=t, minutos=m, hora="18:30"))
               for d, t, m in ((ayer, "caminar", 47), (hoy, "bici", 33), (hoy, "pesas", 50))]
     pasos += [("GET", f"progreso?hasta={hoy}&dias=30", None), ("GET", f"estado?dia={hoy}&hoy={hoy}", None)]
+    vistos = [dict(nombre="Salmón", grupo="proteina", gramos=137, kcal=206, proteina=22, hidratos=0, grasa=12.4),
+              dict(nombre="Brócoli", grupo="verdura", gramos=95.5, kcal=35, proteina=2.4, hidratos=7.2, grasa=0.4)]
+    pasos += [("POST", "entradas/varias", dict(dia=str(hoy), comida="cena", hora="21:10", alimentos=vistos)),
+              ("GET", f"estado?dia={hoy}&hoy={hoy}", None)]
     pasos += [("GET", "alimentos?q=pan", None), ("DELETE", "entradas/2", None), ("GET", f"estado?dia={ayer}&hoy={hoy}", None)]
 
     monkeypatch.setenv("ASCUA_DB", str(tmp_path / "t.db"))

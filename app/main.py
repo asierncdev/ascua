@@ -55,6 +55,25 @@ class Entrada(BaseModel):
     hora: str | None = Field(default=None, pattern=HORA)
 
 
+class Detectado(BaseModel):
+    """Alimento reconocido en una foto: valores por 100 g, sin pasar por el catálogo."""
+    nombre: str = Field(min_length=1, max_length=80)
+    grupo: Literal["proteina", "legumbre", "cereal", "lacteo", "verdura", "fruta", "grasa", "plato",
+                   "dulce", "bebida"]
+    gramos: float = Field(gt=0, le=3000)
+    kcal: float = Field(ge=0, le=900)
+    proteina: float = Field(ge=0, le=100)
+    hidratos: float = Field(ge=0, le=100)
+    grasa: float = Field(ge=0, le=100)
+
+
+class Varias(BaseModel):
+    dia: date
+    comida: Literal["desayuno", "comida", "cena", "picoteo"]
+    hora: str | None = Field(default=None, pattern=HORA)
+    alimentos: list[Detectado] = Field(min_length=1, max_length=20)
+
+
 class Peso(BaseModel):
     dia: date
     peso: float = Field(ge=30, le=300)
@@ -182,12 +201,23 @@ def apuntar(e: Entrada):
         if not a:
             raise HTTPException(404, "Ese alimento no existe")
         fijar_objetivo(con, e.dia, nutrition.objetivo_diario(perfil))
-        valores = [nutrition.redondear(a[m] * e.gramos / 100, 1) for m in MACROS]
-        cur = con.execute(
-            "INSERT INTO entradas(dia,comida,nombre,grupo,gramos,kcal,proteina,hidratos,grasa,hora)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (e.dia.isoformat(), e.comida, a["nombre"], a["grupo"], e.gramos, *valores, e.hora))
-        return {"id": cur.lastrowid}
+        return {"id": insertar(con, e, dict(a) | {"gramos": e.gramos})}
+
+
+def insertar(con, e, a):
+    valores = [nutrition.redondear(a[m] * a["gramos"] / 100, 1) for m in MACROS]
+    return con.execute(
+        "INSERT INTO entradas(dia,comida,nombre,grupo,gramos,kcal,proteina,hidratos,grasa,hora)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (e.dia.isoformat(), e.comida, a["nombre"], a["grupo"], a["gramos"], *valores, e.hora)).lastrowid
+
+
+@app.post("/api/entradas/varias", status_code=201)
+def apuntar_varias(v: Varias):
+    comprobar_dia(v.dia)
+    with db.conexion() as con:
+        fijar_objetivo(con, v.dia, nutrition.objetivo_diario(exigir_perfil(con)))
+        return {"ids": [insertar(con, v, a.model_dump()) for a in v.alimentos]}
 
 
 @app.delete("/api/entradas/{entrada_id}", status_code=204)

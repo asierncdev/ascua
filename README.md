@@ -32,7 +32,7 @@ responde en el propio ordenador.
 - [x] Diario de comidas, con catálogo y alimentos propios
 - [x] Mascota, niveles y misiones
 - [x] Peso, agua, ejercicio y pantalla de progreso
-- [ ] Escáner con la cámara (IA) y código de barras
+- [x] Escáner con la cámara (IA) y código de barras
 - [ ] Recetas según lo que queda del día
 - [ ] Contraseña, HTTPS e instalación en los móviles
 
@@ -58,6 +58,15 @@ datos se quedan en el teléfono. No se sincroniza entre dispositivos.
 `python demo/construir.py` regenera `docs/` y la demo a partir de `static/` y `app/`:
 ejecútalo después de cada cambio. Las reglas están repetidas en `demo/motor.js`; si
 cambias las del servidor, cámbialas también ahí. Una prueba comprueba que coinciden.
+
+## Escáner
+
+- **Foto del plato:** `static/ia.js` llama a la API de Claude desde el propio móvil, con
+  la clave de cada uno. La clave se guarda en ese navegador y no entra en el repo ni en las
+  copias. Otra web publicada en el mismo dominio `github.io` podría leerla: usa una clave
+  solo para Ascua, con límite de gasto.
+- **Código de barras:** se lee en el móvil con [zxing-wasm](https://github.com/Sec-ant/zxing-wasm)
+  (MIT) y los datos son de [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL).
 
 ## Pruebas
 
