@@ -67,11 +67,12 @@ h2{font:400 1.65rem/1.2 Jersey;margin-bottom:.75rem}
 .quitar{border:0;background:none;height:2.75rem;color:var(--suave);font-size:1.25rem}
 small{font-size:.875rem;color:var(--suave)}
 
-#barra{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;max-width:34rem;margin:0 auto;background:#fff;border-top:3px solid var(--cobalto);padding:.5rem .75rem calc(.5rem + env(safe-area-inset-bottom))}
+#barra{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:1fr 1.15fr auto 1fr;gap:.375rem;max-width:34rem;margin:0 auto;background:#fff;border-top:3px solid var(--cobalto);padding:.5rem .75rem calc(.5rem + env(safe-area-inset-bottom))}
 #barra[hidden]{display:none}
-#barra button{border:0;background:none;min-height:3rem;font-weight:600}
+#barra button{padding:0;border:0;background:none;min-height:3rem;font-weight:600}
 #barra [aria-current]{color:var(--cobalto);box-shadow:inset 0 -3px var(--cobalto)}
-#barra .apuntar,.principal{background:var(--llama);color:var(--tinta);font-weight:700;padding:0 1.25rem;border:0;min-height:3rem;box-shadow:inset 0 -4px #E08600}
+#barra .apuntar{padding:0 1rem}
+#barra .apuntar,.principal{background:var(--llama);color:var(--tinta);font-weight:700;border:0;min-height:3rem;box-shadow:inset 0 -4px #E08600}
 .principal{width:100%;margin-top:1.5rem;min-height:3.25rem}
 .principal:active,.apuntar:active{box-shadow:inset 0 3px #E08600}
 .principal:disabled{opacity:.5}
@@ -93,6 +94,30 @@ input,select{width:100%;min-height:3rem;border:2px solid #7F8DB8;border-radius:0
 .opciones span{display:grid;place-items:center;text-align:center;min-height:3rem;padding:.375rem;border:2px solid #7F8DB8;font-weight:550;line-height:1.2}
 .opciones :checked+span{background:var(--cobalto);border-color:var(--cobalto);color:#fff}
 .opciones :focus-visible+span{outline:3px solid var(--llama);outline-offset:2px}
+.agua{display:flex;align-items:center;gap:.5rem}
+.agua p{flex:1}
+.agua b{font:400 1.8rem/1 Jersey}
+.mas:disabled{opacity:.4}
+.datos{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.25rem 0 .75rem}
+.datos b{display:block;font:400 1.8rem/1.1 Jersey}
+.grafica{touch-action:pan-y;margin-bottom:.5rem}
+.grafica svg{display:block;overflow:visible}
+.grafica text{font-size:12px;fill:var(--suave);text-anchor:middle}
+.grafica .izq{text-anchor:start}
+.grafica .der{text-anchor:end}
+.lectura{font-weight:650;margin-bottom:.5rem}
+.barra{fill:#6E86CC}
+.barra.elegida{fill:var(--cobalto)}
+.meta{stroke:var(--brasa);stroke-width:2;stroke-dasharray:4 3;fill:none}
+.linea{stroke:var(--cobalto);stroke-width:2;fill:none;stroke-linejoin:round}
+circle{fill:var(--cobalto);stroke:#fff;stroke-width:2}
+circle.elegida{fill:var(--brasa)}
+#peso{margin-top:.75rem}
+summary{min-height:2.75rem;display:flex;align-items:center;font-weight:650;cursor:pointer;border-top:1px solid var(--junta)}
+.tabla{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.875rem;text-align:right}
+th,td{padding:.375rem .25rem;border-bottom:1px solid var(--junta)}
+th:first-child,td:first-child{text-align:left}
 .opciones:has(:nth-child(4)){grid-template-columns:1fr 1fr}
 .lista{margin:.5rem 0 1rem}
 .lista button{width:100%;display:flex;justify-content:space-between;gap:1rem;align-items:center;text-align:left;border:0;background:none;min-height:3.25rem;border-bottom:1px solid var(--junta)}
@@ -107,6 +132,7 @@ input,select{width:100%;min-height:3rem;border:2px solid #7F8DB8;border-radius:0
 
 .tira{max-width:34rem;margin:0 auto;padding:1rem 1rem 8rem}
 .tira p{font-size:.875rem;color:var(--suave);margin-bottom:.75rem}
+.tira.toca p{color:var(--tinta);font-weight:650;background:#FFE3A8;padding:.75rem 1rem}
 .tira div{display:flex;flex-wrap:wrap;gap:.5rem}
 main{padding-bottom:1rem}
 </style></head><body>
@@ -115,21 +141,28 @@ main{padding-bottom:1rem}
 <div><button class="secundario" id="evoluciona">Ver la siguiente etapa</button><button class="secundario" id="cero">Empezar de cero</button></div></aside>
 <nav id="barra" hidden>
   <button data-ir="hoy">Cocina</button>
-  <button class="apuntar" data-apuntar>Apuntar comida</button>
+  <button data-ir="progreso">Progreso</button>
+  <button class="apuntar" data-apuntar>Apuntar</button>
   <button data-ir="perfil">Perfil</button>
 </nav>
 <dialog id="hoja"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <script>{
-const CONSTANTES = {"foods": [{"nombre": "Aceite de oliva", "grupo": "grasa", "kcal": 884, "proteina": 0, "hidratos": 0, "grasa": 100, "racion_g": 10, "racion": "1 cucharada", "id": 72, "propio": 0}, {"nombre": "Aceitunas", "grupo": "grasa", "kcal": 145, "proteina": 1, "hidratos": 3.8, "grasa": 15.3, "racion_g": 30, "racion": "8 aceitunas", "id": 78, "propio": 0}, {"nombre": "Aguacate", "grupo": "grasa", "kcal": 160, "proteina": 2, "hidratos": 8.5, "grasa": 14.7, "racion_g": 80, "racion": "medio", "id": 71, "propio": 0}, {"nombre": "Almendras", "grupo": "grasa", "kcal": 579, "proteina": 21.2, "hidratos": 21.6, "grasa": 49.9, "racion_g": 30, "racion": "1 puñado", "id": 76, "propio": 0}, {"nombre": "Alubias blancas cocidas", "grupo": "legumbre", "kcal": 139, "proteina": 9.7, "hidratos": 25, "grasa": 0.4, "racion_g": 200, "racion": "1 plato", "id": 21, "propio": 0}, {"nombre": "Arroz blanco cocido", "grupo": "cereal", "kcal": 130, "proteina": 2.7, "hidratos": 28, "grasa": 0.3, "racion_g": 180, "racion": "1 plato", "id": 23, "propio": 0}, {"nombre": "Arroz integral cocido", "grupo": "cereal", "kcal": 123, "proteina": 2.7, "hidratos": 25.6, "grasa": 1, "racion_g": 180, "racion": "1 plato", "id": 24, "propio": 0}, {"nombre": "Atún al natural escurrido", "grupo": "proteina", "kcal": 116, "proteina": 25.5, "hidratos": 0, "grasa": 0.8, "racion_g": 56, "racion": "1 lata", "id": 12, "propio": 0}, {"nombre": "Atún en aceite escurrido", "grupo": "proteina", "kcal": 198, "proteina": 29, "hidratos": 0, "grasa": 8.2, "racion_g": 52, "racion": "1 lata", "id": 13, "propio": 0}, {"nombre": "Azúcar", "grupo": "dulce", "kcal": 400, "proteina": 0, "hidratos": 100, "grasa": 0, "racion_g": 5, "racion": "1 cucharadita", "id": 89, "propio": 0}, {"nombre": "Bebida de avena", "grupo": "lacteo", "kcal": 45, "proteina": 0.8, "hidratos": 7.5, "grasa": 1.3, "racion_g": 200, "racion": "1 vaso", "id": 40, "propio": 0}, {"nombre": "Berenjena", "grupo": "verdura", "kcal": 25, "proteina": 1, "hidratos": 5.9, "grasa": 0.2, "racion_g": 200, "racion": "1 ración", "id": 53, "propio": 0}, {"nombre": "Brócoli cocido", "grupo": "verdura", "kcal": 35, "proteina": 2.4, "hidratos": 7.2, "grasa": 0.4, "racion_g": 180, "racion": "1 ración", "id": 54, "propio": 0}, {"nombre": "Café solo", "grupo": "bebida", "kcal": 2, "proteina": 0.1, "hidratos": 0, "grasa": 0, "racion_g": 50, "racion": "1 taza", "id": 96, "propio": 0}, {"nombre": "Calabacín", "grupo": "verdura", "kcal": 17, "proteina": 1.2, "hidratos": 3.1, "grasa": 0.3, "racion_g": 200, "racion": "1 ración", "id": 52, "propio": 0}, {"nombre": "Carne picada mixta cocinada", "grupo": "proteina", "kcal": 260, "proteina": 25, "hidratos": 0, "grasa": 18, "racion_g": 120, "racion": "1 ración", "id": 7, "propio": 0}, {"nombre": "Cebolla", "grupo": "verdura", "kcal": 40, "proteina": 1.1, "hidratos": 9.3, "grasa": 0.1, "racion_g": 100, "racion": "1 mediana", "id": 49, "propio": 0}, {"nombre": "Cereales de maíz", "grupo": "cereal", "kcal": 378, "proteina": 7, "hidratos": 84, "grasa": 0.9, "racion_g": 30, "racion": "1 bol", "id": 34, "propio": 0}, {"nombre": "Cerveza", "grupo": "bebida", "kcal": 43, "proteina": 0.5, "hidratos": 3.6, "grasa": 0, "racion_g": 330, "racion": "1 tercio", "id": 94, "propio": 0}, {"nombre": "Champiñones", "grupo": "verdura", "kcal": 22, "proteina": 3.1, "hidratos": 3.3, "grasa": 0.3, "racion_g": 120, "racion": "1 ración", "id": 57, "propio": 0}, {"nombre": "Chocolate con leche", "grupo": "dulce", "kcal": 535, "proteina": 7.7, "hidratos": 59, "grasa": 30, "racion_g": 20, "racion": "3 onzas", "id": 85, "propio": 0}, {"nombre": "Chocolate negro 70 %", "grupo": "dulce", "kcal": 590, "proteina": 8, "hidratos": 46, "grasa": 42, "racion_g": 20, "racion": "3 onzas", "id": 86, "propio": 0}, {"nombre": "Chorizo", "grupo": "proteina", "kcal": 455, "proteina": 24, "hidratos": 2, "grasa": 38, "racion_g": 30, "racion": "5 rodajas", "id": 11, "propio": 0}, {"nombre": "Copos de avena en crudo", "grupo": "cereal", "kcal": 379, "proteina": 13.2, "hidratos": 67.7, "grasa": 6.5, "racion_g": 40, "racion": "4 cucharadas", "id": 33, "propio": 0}, {"nombre": "Crema de cacahuete", "grupo": "grasa", "kcal": 590, "proteina": 25, "hidratos": 20, "grasa": 50, "racion_g": 15, "racion": "1 cucharada", "id": 77, "propio": 0}, {"nombre": "Croissant", "grupo": "dulce", "kcal": 406, "proteina": 8.2, "hidratos": 45.8, "grasa": 21, "racion_g": 60, "racion": "1 croissant", "id": 87, "propio": 0}, {"nombre": "Croquetas", "grupo": "plato", "kcal": 230, "proteina": 7, "hidratos": 20, "grasa": 13.5, "racion_g": 120, "racion": "4 croquetas", "id": 82, "propio": 0}, {"nombre": "Ensalada mixta sin aliñar", "grupo": "verdura", "kcal": 20, "proteina": 1.2, "hidratos": 3.8, "grasa": 0.2, "racion_g": 200, "racion": "1 plato", "id": 59, "propio": 0}, {"nombre": "Espinacas", "grupo": "verdura", "kcal": 23, "proteina": 2.9, "hidratos": 3.6, "grasa": 0.4, "racion_g": 150, "racion": "1 ración", "id": 56, "propio": 0}, {"nombre": "Fresas", "grupo": "fruta", "kcal": 32, "proteina": 0.7, "hidratos": 7.7, "grasa": 0.3, "racion_g": 150, "racion": "1 bol", "id": 66, "propio": 0}, {"nombre": "Galletas tipo maría", "grupo": "dulce", "kcal": 440, "proteina": 7, "hidratos": 74, "grasa": 13, "racion_g": 24, "racion": "4 galletas", "id": 35, "propio": 0}, {"nombre": "Gambas cocidas", "grupo": "proteina", "kcal": 99, "proteina": 24, "hidratos": 0.2, "grasa": 0.3, "racion_g": 100, "racion": "1 ración", "id": 16, "propio": 0}, {"nombre": "Garbanzos cocidos", "grupo": "legumbre", "kcal": 164, "proteina": 8.9, "hidratos": 27.4, "grasa": 2.6, "racion_g": 200, "racion": "1 plato", "id": 20, "propio": 0}, {"nombre": "Gazpacho", "grupo": "verdura", "kcal": 45, "proteina": 0.8, "hidratos": 4, "grasa": 2.7, "racion_g": 250, "racion": "1 vaso", "id": 60, "propio": 0}, {"nombre": "Hamburguesa de ternera", "grupo": "proteina", "kcal": 250, "proteina": 25, "hidratos": 1, "grasa": 16, "racion_g": 120, "racion": "1 unidad", "id": 8, "propio": 0}, {"nombre": "Helado de vainilla", "grupo": "dulce", "kcal": 207, "proteina": 3.5, "hidratos": 23.6, "grasa": 11, "racion_g": 100, "racion": "2 bolas", "id": 88, "propio": 0}, {"nombre": "Huevo", "grupo": "proteina", "kcal": 143, "proteina": 12.6, "hidratos": 0.7, "grasa": 9.5, "racion_g": 55, "racion": "1 huevo", "id": 1, "propio": 0}, {"nombre": "Hummus", "grupo": "legumbre", "kcal": 240, "proteina": 7, "hidratos": 14, "grasa": 17, "racion_g": 50, "racion": "2 cucharadas", "id": 22, "propio": 0}, {"nombre": "Jamón cocido", "grupo": "proteina", "kcal": 110, "proteina": 19, "hidratos": 1.5, "grasa": 3.5, "racion_g": 40, "racion": "2 lonchas", "id": 10, "propio": 0}, {"nombre": "Jamón serrano", "grupo": "proteina", "kcal": 240, "proteina": 31, "hidratos": 0.5, "grasa": 13, "racion_g": 40, "racion": "3 lonchas", "id": 9, "propio": 0}, {"nombre": "Judías verdes cocidas", "grupo": "verdura", "kcal": 35, "proteina": 1.9, "hidratos": 7.9, "grasa": 0.3, "racion_g": 180, "racion": "1 ración", "id": 55, "propio": 0}, {"nombre": "Kebab de pollo", "grupo": "plato", "kcal": 215, "proteina": 12, "hidratos": 19, "grasa": 10, "racion_g": 350, "racion": "1 kebab", "id": 84, "propio": 0}, {"nombre": "Kiwi", "grupo": "fruta", "kcal": 61, "proteina": 1.1, "hidratos": 14.7, "grasa": 0.5, "racion_g": 80, "racion": "1 kiwi", "id": 68, "propio": 0}, {"nombre": "Lasaña de carne", "grupo": "plato", "kcal": 150, "proteina": 8.5, "hidratos": 12, "grasa": 7.5, "racion_g": 300, "racion": "1 plato", "id": 83, "propio": 0}, {"nombre": "Leche desnatada", "grupo": "lacteo", "kcal": 34, "proteina": 3.4, "hidratos": 4.9, "grasa": 0.1, "racion_g": 200, "racion": "1 vaso", "id": 39, "propio": 0}, {"nombre": "Leche entera", "grupo": "lacteo", "kcal": 63, "proteina": 3.2, "hidratos": 4.7, "grasa": 3.6, "racion_g": 200, "racion": "1 vaso", "id": 37, "propio": 0}, {"nombre": "Leche semidesnatada", "grupo": "lacteo", "kcal": 46, "proteina": 3.3, "hidratos": 4.8, "grasa": 1.6, "racion_g": 200, "racion": "1 vaso", "id": 38, "propio": 0}, {"nombre": "Lechuga", "grupo": "verdura", "kcal": 15, "proteina": 1.4, "hidratos": 2.9, "grasa": 0.2, "racion_g": 80, "racion": "1 bol", "id": 48, "propio": 0}, {"nombre": "Lentejas cocidas", "grupo": "legumbre", "kcal": 116, "proteina": 9, "hidratos": 20, "grasa": 0.4, "racion_g": 200, "racion": "1 plato", "id": 19, "propio": 0}, {"nombre": "Lomo de cerdo a la plancha", "grupo": "proteina", "kcal": 197, "proteina": 28, "hidratos": 0, "grasa": 9, "racion_g": 120, "racion": "2 filetes", "id": 6, "propio": 0}, {"nombre": "Mandarina", "grupo": "fruta", "kcal": 53, "proteina": 0.8, "hidratos": 13.3, "grasa": 0.3, "racion_g": 80, "racion": "1 mandarina", "id": 64, "propio": 0}, {"nombre": "Mantequilla", "grupo": "grasa", "kcal": 717, "proteina": 0.9, "hidratos": 0.1, "grasa": 81, "racion_g": 10, "racion": "1 porción", "id": 73, "propio": 0}, {"nombre": "Manzana", "grupo": "fruta", "kcal": 52, "proteina": 0.3, "hidratos": 13.8, "grasa": 0.2, "racion_g": 180, "racion": "1 manzana", "id": 61, "propio": 0}, {"nombre": "Mayonesa", "grupo": "grasa", "kcal": 680, "proteina": 1, "hidratos": 1.5, "grasa": 75, "racion_g": 15, "racion": "1 cucharada", "id": 74, "propio": 0}, {"nombre": "Melón", "grupo": "fruta", "kcal": 34, "proteina": 0.8, "hidratos": 8.2, "grasa": 0.2, "racion_g": 200, "racion": "1 tajada", "id": 69, "propio": 0}, {"nombre": "Merluza al horno", "grupo": "proteina", "kcal": 90, "proteina": 18, "hidratos": 0, "grasa": 1.8, "racion_g": 150, "racion": "1 ración", "id": 15, "propio": 0}, {"nombre": "Miel", "grupo": "dulce", "kcal": 304, "proteina": 0.3, "hidratos": 82, "grasa": 0, "racion_g": 10, "racion": "1 cucharadita", "id": 90, "propio": 0}, {"nombre": "Mozzarella", "grupo": "lacteo", "kcal": 250, "proteina": 18, "hidratos": 2, "grasa": 19, "racion_g": 60, "racion": "media bola", "id": 46, "propio": 0}, {"nombre": "Muslo de pollo asado sin piel", "grupo": "proteina", "kcal": 179, "proteina": 24.8, "hidratos": 0, "grasa": 8.2, "racion_g": 120, "racion": "1 muslo", "id": 3, "propio": 0}, {"nombre": "Naranja", "grupo": "fruta", "kcal": 47, "proteina": 0.9, "hidratos": 11.8, "grasa": 0.1, "racion_g": 160, "racion": "1 naranja", "id": 63, "propio": 0}, {"nombre": "Nueces", "grupo": "grasa", "kcal": 654, "proteina": 15.2, "hidratos": 13.7, "grasa": 65.2, "racion_g": 30, "racion": "1 puñado", "id": 75, "propio": 0}, {"nombre": "Paella mixta", "grupo": "plato", "kcal": 160, "proteina": 8, "hidratos": 20, "grasa": 5, "racion_g": 300, "racion": "1 plato", "id": 80, "propio": 0}, {"nombre": "Pan blanco", "grupo": "cereal", "kcal": 265, "proteina": 9, "hidratos": 49, "grasa": 3.2, "racion_g": 40, "racion": "1 rebanada", "id": 29, "propio": 0}, {"nombre": "Pan de molde", "grupo": "cereal", "kcal": 260, "proteina": 8, "hidratos": 48, "grasa": 3.8, "racion_g": 28, "racion": "1 rebanada", "id": 31, "propio": 0}, {"nombre": "Pan integral", "grupo": "cereal", "kcal": 247, "proteina": 13, "hidratos": 41, "grasa": 3.4, "racion_g": 40, "racion": "1 rebanada", "id": 30, "propio": 0}, {"nombre": "Pasta cocida", "grupo": "cereal", "kcal": 158, "proteina": 5.8, "hidratos": 31, "grasa": 0.9, "racion_g": 200, "racion": "1 plato", "id": 25, "propio": 0}, {"nombre": "Patata cocida", "grupo": "cereal", "kcal": 87, "proteina": 1.9, "hidratos": 20, "grasa": 0.1, "racion_g": 170, "racion": "1 mediana", "id": 26, "propio": 0}, {"nombre": "Patatas chips", "grupo": "dulce", "kcal": 536, "proteina": 7, "hidratos": 53, "grasa": 35, "racion_g": 40, "racion": "1 bolsa pequeña", "id": 91, "propio": 0}, {"nombre": "Patatas fritas", "grupo": "cereal", "kcal": 312, "proteina": 3.4, "hidratos": 41, "grasa": 15, "racion_g": 120, "racion": "1 ración", "id": 27, "propio": 0}, {"nombre": "Pechuga de pavo en lonchas", "grupo": "proteina", "kcal": 104, "proteina": 18, "hidratos": 3, "grasa": 2, "racion_g": 40, "racion": "2 lonchas", "id": 4, "propio": 0}, {"nombre": "Pechuga de pollo a la plancha", "grupo": "proteina", "kcal": 165, "proteina": 31, "hidratos": 0, "grasa": 3.6, "racion_g": 130, "racion": "1 filete", "id": 2, "propio": 0}, {"nombre": "Pepino", "grupo": "verdura", "kcal": 15, "proteina": 0.7, "hidratos": 3.6, "grasa": 0.1, "racion_g": 150, "racion": "medio pepino", "id": 58, "propio": 0}, {"nombre": "Pera", "grupo": "fruta", "kcal": 57, "proteina": 0.4, "hidratos": 15.2, "grasa": 0.1, "racion_g": 170, "racion": "1 pera", "id": 65, "propio": 0}, {"nombre": "Pimiento rojo", "grupo": "verdura", "kcal": 31, "proteina": 1, "hidratos": 6, "grasa": 0.3, "racion_g": 130, "racion": "1 pimiento", "id": 50, "propio": 0}, {"nombre": "Pizza margarita", "grupo": "plato", "kcal": 250, "proteina": 11, "hidratos": 31, "grasa": 9, "racion_g": 300, "racion": "1 pizza", "id": 81, "propio": 0}, {"nombre": "Plátano", "grupo": "fruta", "kcal": 89, "proteina": 1.1, "hidratos": 22.8, "grasa": 0.3, "racion_g": 120, "racion": "1 plátano", "id": 62, "propio": 0}, {"nombre": "Puré de patata", "grupo": "cereal", "kcal": 105, "proteina": 2, "hidratos": 16, "grasa": 3.8, "racion_g": 200, "racion": "1 plato", "id": 28, "propio": 0}, {"nombre": "Queso curado", "grupo": "lacteo", "kcal": 410, "proteina": 26, "hidratos": 1, "grasa": 34, "racion_g": 30, "racion": "2 cuñas", "id": 45, "propio": 0}, {"nombre": "Queso fresco", "grupo": "lacteo", "kcal": 175, "proteina": 12, "hidratos": 3.5, "grasa": 12.5, "racion_g": 60, "racion": "1 tarrina", "id": 44, "propio": 0}, {"nombre": "Queso fresco batido 0 %", "grupo": "lacteo", "kcal": 46, "proteina": 8, "hidratos": 3.5, "grasa": 0.1, "racion_g": 200, "racion": "1 bol", "id": 43, "propio": 0}, {"nombre": "Quinoa cocida", "grupo": "cereal", "kcal": 120, "proteina": 4.4, "hidratos": 21.3, "grasa": 1.9, "racion_g": 180, "racion": "1 plato", "id": 36, "propio": 0}, {"nombre": "Refresco de cola", "grupo": "bebida", "kcal": 42, "proteina": 0, "hidratos": 10.6, "grasa": 0, "racion_g": 330, "racion": "1 lata", "id": 92, "propio": 0}, {"nombre": "Salmón a la plancha", "grupo": "proteina", "kcal": 206, "proteina": 22, "hidratos": 0, "grasa": 12.4, "racion_g": 130, "racion": "1 lomo", "id": 14, "propio": 0}, {"nombre": "Sandía", "grupo": "fruta", "kcal": 30, "proteina": 0.6, "hidratos": 7.6, "grasa": 0.2, "racion_g": 250, "racion": "1 tajada", "id": 70, "propio": 0}, {"nombre": "Sardinas en aceite", "grupo": "proteina", "kcal": 208, "proteina": 24.6, "hidratos": 0, "grasa": 11.5, "racion_g": 80, "racion": "1 lata", "id": 17, "propio": 0}, {"nombre": "Ternera magra a la plancha", "grupo": "proteina", "kcal": 200, "proteina": 29, "hidratos": 0, "grasa": 9, "racion_g": 130, "racion": "1 filete", "id": 5, "propio": 0}, {"nombre": "Tofu firme", "grupo": "proteina", "kcal": 140, "proteina": 15, "hidratos": 3, "grasa": 8, "racion_g": 125, "racion": "medio bloque", "id": 18, "propio": 0}, {"nombre": "Tomate", "grupo": "verdura", "kcal": 18, "proteina": 0.9, "hidratos": 3.9, "grasa": 0.2, "racion_g": 150, "racion": "1 tomate", "id": 47, "propio": 0}, {"nombre": "Tortilla de patatas", "grupo": "plato", "kcal": 190, "proteina": 6, "hidratos": 14, "grasa": 12, "racion_g": 150, "racion": "1 pincho", "id": 79, "propio": 0}, {"nombre": "Tortilla de trigo", "grupo": "cereal", "kcal": 310, "proteina": 8, "hidratos": 51, "grasa": 8, "racion_g": 40, "racion": "1 tortilla", "id": 32, "propio": 0}, {"nombre": "Uvas", "grupo": "fruta", "kcal": 69, "proteina": 0.7, "hidratos": 18.1, "grasa": 0.2, "racion_g": 120, "racion": "1 racimo", "id": 67, "propio": 0}, {"nombre": "Vino tinto", "grupo": "bebida", "kcal": 85, "proteina": 0.1, "hidratos": 2.6, "grasa": 0, "racion_g": 125, "racion": "1 copa", "id": 95, "propio": 0}, {"nombre": "Yogur griego", "grupo": "lacteo", "kcal": 115, "proteina": 5, "hidratos": 4, "grasa": 9, "racion_g": 125, "racion": "1 yogur", "id": 42, "propio": 0}, {"nombre": "Yogur natural", "grupo": "lacteo", "kcal": 61, "proteina": 3.5, "hidratos": 4.7, "grasa": 3.3, "racion_g": 125, "racion": "1 yogur", "id": 41, "propio": 0}, {"nombre": "Zanahoria", "grupo": "verdura", "kcal": 41, "proteina": 0.9, "hidratos": 9.6, "grasa": 0.2, "racion_g": 70, "racion": "1 zanahoria", "id": 51, "propio": 0}, {"nombre": "Zumo de naranja", "grupo": "bebida", "kcal": 45, "proteina": 0.7, "hidratos": 10.4, "grasa": 0.2, "racion_g": 200, "racion": "1 vaso", "id": 93, "propio": 0}], "actividad": {"sedentario": 1.2, "ligero": 1.375, "moderado": 1.55, "alto": 1.725}, "ajuste": {"perder": 0.85, "mantener": 1.0, "ganar": 1.1}, "proteina": {"perder": 1.6, "mantener": 1.2, "ganar": 1.6}, "minimo": {"hombre": 1500, "mujer": 1200, "otro": 1350}, "constante": {"hombre": 5, "mujer": -161, "otro": -78}, "misiones": {"primer": ["Enciende el fuego", "Apunta tu primera comida del día", 20], "comidas": ["Tres leños", "Apunta algo en tres comidas distintas", 30], "verde": ["De la huerta", "Come dos raciones de fruta o verdura", 20], "proteina": ["Brasa fuerte", "Llega a tu proteína del día", 30], "rango": ["Fuego estable", "Acaba el día cerca de tu objetivo, sin quedarte corto", 40]}, "etapas": [[1, "Chispa"], [3, "Ascua"], [6, "Llama"], [10, "Hoguera"], [15, "Sol"]]};
+const CONSTANTES = {"foods": [{"nombre": "Aceite de oliva", "grupo": "grasa", "kcal": 884, "proteina": 0, "hidratos": 0, "grasa": 100, "racion_g": 10, "racion": "1 cucharada", "id": 72, "propio": 0}, {"nombre": "Aceitunas", "grupo": "grasa", "kcal": 145, "proteina": 1, "hidratos": 3.8, "grasa": 15.3, "racion_g": 30, "racion": "8 aceitunas", "id": 78, "propio": 0}, {"nombre": "Aguacate", "grupo": "grasa", "kcal": 160, "proteina": 2, "hidratos": 8.5, "grasa": 14.7, "racion_g": 80, "racion": "medio", "id": 71, "propio": 0}, {"nombre": "Almendras", "grupo": "grasa", "kcal": 579, "proteina": 21.2, "hidratos": 21.6, "grasa": 49.9, "racion_g": 30, "racion": "1 puñado", "id": 76, "propio": 0}, {"nombre": "Alubias blancas cocidas", "grupo": "legumbre", "kcal": 139, "proteina": 9.7, "hidratos": 25, "grasa": 0.4, "racion_g": 200, "racion": "1 plato", "id": 21, "propio": 0}, {"nombre": "Arroz blanco cocido", "grupo": "cereal", "kcal": 130, "proteina": 2.7, "hidratos": 28, "grasa": 0.3, "racion_g": 180, "racion": "1 plato", "id": 23, "propio": 0}, {"nombre": "Arroz integral cocido", "grupo": "cereal", "kcal": 123, "proteina": 2.7, "hidratos": 25.6, "grasa": 1, "racion_g": 180, "racion": "1 plato", "id": 24, "propio": 0}, {"nombre": "Atún al natural escurrido", "grupo": "proteina", "kcal": 116, "proteina": 25.5, "hidratos": 0, "grasa": 0.8, "racion_g": 56, "racion": "1 lata", "id": 12, "propio": 0}, {"nombre": "Atún en aceite escurrido", "grupo": "proteina", "kcal": 198, "proteina": 29, "hidratos": 0, "grasa": 8.2, "racion_g": 52, "racion": "1 lata", "id": 13, "propio": 0}, {"nombre": "Azúcar", "grupo": "dulce", "kcal": 400, "proteina": 0, "hidratos": 100, "grasa": 0, "racion_g": 5, "racion": "1 cucharadita", "id": 89, "propio": 0}, {"nombre": "Bebida de avena", "grupo": "lacteo", "kcal": 45, "proteina": 0.8, "hidratos": 7.5, "grasa": 1.3, "racion_g": 200, "racion": "1 vaso", "id": 40, "propio": 0}, {"nombre": "Berenjena", "grupo": "verdura", "kcal": 25, "proteina": 1, "hidratos": 5.9, "grasa": 0.2, "racion_g": 200, "racion": "1 ración", "id": 53, "propio": 0}, {"nombre": "Brócoli cocido", "grupo": "verdura", "kcal": 35, "proteina": 2.4, "hidratos": 7.2, "grasa": 0.4, "racion_g": 180, "racion": "1 ración", "id": 54, "propio": 0}, {"nombre": "Café solo", "grupo": "bebida", "kcal": 2, "proteina": 0.1, "hidratos": 0, "grasa": 0, "racion_g": 50, "racion": "1 taza", "id": 96, "propio": 0}, {"nombre": "Calabacín", "grupo": "verdura", "kcal": 17, "proteina": 1.2, "hidratos": 3.1, "grasa": 0.3, "racion_g": 200, "racion": "1 ración", "id": 52, "propio": 0}, {"nombre": "Carne picada mixta cocinada", "grupo": "proteina", "kcal": 260, "proteina": 25, "hidratos": 0, "grasa": 18, "racion_g": 120, "racion": "1 ración", "id": 7, "propio": 0}, {"nombre": "Cebolla", "grupo": "verdura", "kcal": 40, "proteina": 1.1, "hidratos": 9.3, "grasa": 0.1, "racion_g": 100, "racion": "1 mediana", "id": 49, "propio": 0}, {"nombre": "Cereales de maíz", "grupo": "cereal", "kcal": 378, "proteina": 7, "hidratos": 84, "grasa": 0.9, "racion_g": 30, "racion": "1 bol", "id": 34, "propio": 0}, {"nombre": "Cerveza", "grupo": "bebida", "kcal": 43, "proteina": 0.5, "hidratos": 3.6, "grasa": 0, "racion_g": 330, "racion": "1 tercio", "id": 94, "propio": 0}, {"nombre": "Champiñones", "grupo": "verdura", "kcal": 22, "proteina": 3.1, "hidratos": 3.3, "grasa": 0.3, "racion_g": 120, "racion": "1 ración", "id": 57, "propio": 0}, {"nombre": "Chocolate con leche", "grupo": "dulce", "kcal": 535, "proteina": 7.7, "hidratos": 59, "grasa": 30, "racion_g": 20, "racion": "3 onzas", "id": 85, "propio": 0}, {"nombre": "Chocolate negro 70 %", "grupo": "dulce", "kcal": 590, "proteina": 8, "hidratos": 46, "grasa": 42, "racion_g": 20, "racion": "3 onzas", "id": 86, "propio": 0}, {"nombre": "Chorizo", "grupo": "proteina", "kcal": 455, "proteina": 24, "hidratos": 2, "grasa": 38, "racion_g": 30, "racion": "5 rodajas", "id": 11, "propio": 0}, {"nombre": "Copos de avena en crudo", "grupo": "cereal", "kcal": 379, "proteina": 13.2, "hidratos": 67.7, "grasa": 6.5, "racion_g": 40, "racion": "4 cucharadas", "id": 33, "propio": 0}, {"nombre": "Crema de cacahuete", "grupo": "grasa", "kcal": 590, "proteina": 25, "hidratos": 20, "grasa": 50, "racion_g": 15, "racion": "1 cucharada", "id": 77, "propio": 0}, {"nombre": "Croissant", "grupo": "dulce", "kcal": 406, "proteina": 8.2, "hidratos": 45.8, "grasa": 21, "racion_g": 60, "racion": "1 croissant", "id": 87, "propio": 0}, {"nombre": "Croquetas", "grupo": "plato", "kcal": 230, "proteina": 7, "hidratos": 20, "grasa": 13.5, "racion_g": 120, "racion": "4 croquetas", "id": 82, "propio": 0}, {"nombre": "Ensalada mixta sin aliñar", "grupo": "verdura", "kcal": 20, "proteina": 1.2, "hidratos": 3.8, "grasa": 0.2, "racion_g": 200, "racion": "1 plato", "id": 59, "propio": 0}, {"nombre": "Espinacas", "grupo": "verdura", "kcal": 23, "proteina": 2.9, "hidratos": 3.6, "grasa": 0.4, "racion_g": 150, "racion": "1 ración", "id": 56, "propio": 0}, {"nombre": "Fresas", "grupo": "fruta", "kcal": 32, "proteina": 0.7, "hidratos": 7.7, "grasa": 0.3, "racion_g": 150, "racion": "1 bol", "id": 66, "propio": 0}, {"nombre": "Galletas tipo maría", "grupo": "dulce", "kcal": 440, "proteina": 7, "hidratos": 74, "grasa": 13, "racion_g": 24, "racion": "4 galletas", "id": 35, "propio": 0}, {"nombre": "Gambas cocidas", "grupo": "proteina", "kcal": 99, "proteina": 24, "hidratos": 0.2, "grasa": 0.3, "racion_g": 100, "racion": "1 ración", "id": 16, "propio": 0}, {"nombre": "Garbanzos cocidos", "grupo": "legumbre", "kcal": 164, "proteina": 8.9, "hidratos": 27.4, "grasa": 2.6, "racion_g": 200, "racion": "1 plato", "id": 20, "propio": 0}, {"nombre": "Gazpacho", "grupo": "verdura", "kcal": 45, "proteina": 0.8, "hidratos": 4, "grasa": 2.7, "racion_g": 250, "racion": "1 vaso", "id": 60, "propio": 0}, {"nombre": "Hamburguesa de ternera", "grupo": "proteina", "kcal": 250, "proteina": 25, "hidratos": 1, "grasa": 16, "racion_g": 120, "racion": "1 unidad", "id": 8, "propio": 0}, {"nombre": "Helado de vainilla", "grupo": "dulce", "kcal": 207, "proteina": 3.5, "hidratos": 23.6, "grasa": 11, "racion_g": 100, "racion": "2 bolas", "id": 88, "propio": 0}, {"nombre": "Huevo", "grupo": "proteina", "kcal": 143, "proteina": 12.6, "hidratos": 0.7, "grasa": 9.5, "racion_g": 55, "racion": "1 huevo", "id": 1, "propio": 0}, {"nombre": "Hummus", "grupo": "legumbre", "kcal": 240, "proteina": 7, "hidratos": 14, "grasa": 17, "racion_g": 50, "racion": "2 cucharadas", "id": 22, "propio": 0}, {"nombre": "Jamón cocido", "grupo": "proteina", "kcal": 110, "proteina": 19, "hidratos": 1.5, "grasa": 3.5, "racion_g": 40, "racion": "2 lonchas", "id": 10, "propio": 0}, {"nombre": "Jamón serrano", "grupo": "proteina", "kcal": 240, "proteina": 31, "hidratos": 0.5, "grasa": 13, "racion_g": 40, "racion": "3 lonchas", "id": 9, "propio": 0}, {"nombre": "Judías verdes cocidas", "grupo": "verdura", "kcal": 35, "proteina": 1.9, "hidratos": 7.9, "grasa": 0.3, "racion_g": 180, "racion": "1 ración", "id": 55, "propio": 0}, {"nombre": "Kebab de pollo", "grupo": "plato", "kcal": 215, "proteina": 12, "hidratos": 19, "grasa": 10, "racion_g": 350, "racion": "1 kebab", "id": 84, "propio": 0}, {"nombre": "Kiwi", "grupo": "fruta", "kcal": 61, "proteina": 1.1, "hidratos": 14.7, "grasa": 0.5, "racion_g": 80, "racion": "1 kiwi", "id": 68, "propio": 0}, {"nombre": "Lasaña de carne", "grupo": "plato", "kcal": 150, "proteina": 8.5, "hidratos": 12, "grasa": 7.5, "racion_g": 300, "racion": "1 plato", "id": 83, "propio": 0}, {"nombre": "Leche desnatada", "grupo": "lacteo", "kcal": 34, "proteina": 3.4, "hidratos": 4.9, "grasa": 0.1, "racion_g": 200, "racion": "1 vaso", "id": 39, "propio": 0}, {"nombre": "Leche entera", "grupo": "lacteo", "kcal": 63, "proteina": 3.2, "hidratos": 4.7, "grasa": 3.6, "racion_g": 200, "racion": "1 vaso", "id": 37, "propio": 0}, {"nombre": "Leche semidesnatada", "grupo": "lacteo", "kcal": 46, "proteina": 3.3, "hidratos": 4.8, "grasa": 1.6, "racion_g": 200, "racion": "1 vaso", "id": 38, "propio": 0}, {"nombre": "Lechuga", "grupo": "verdura", "kcal": 15, "proteina": 1.4, "hidratos": 2.9, "grasa": 0.2, "racion_g": 80, "racion": "1 bol", "id": 48, "propio": 0}, {"nombre": "Lentejas cocidas", "grupo": "legumbre", "kcal": 116, "proteina": 9, "hidratos": 20, "grasa": 0.4, "racion_g": 200, "racion": "1 plato", "id": 19, "propio": 0}, {"nombre": "Lomo de cerdo a la plancha", "grupo": "proteina", "kcal": 197, "proteina": 28, "hidratos": 0, "grasa": 9, "racion_g": 120, "racion": "2 filetes", "id": 6, "propio": 0}, {"nombre": "Mandarina", "grupo": "fruta", "kcal": 53, "proteina": 0.8, "hidratos": 13.3, "grasa": 0.3, "racion_g": 80, "racion": "1 mandarina", "id": 64, "propio": 0}, {"nombre": "Mantequilla", "grupo": "grasa", "kcal": 717, "proteina": 0.9, "hidratos": 0.1, "grasa": 81, "racion_g": 10, "racion": "1 porción", "id": 73, "propio": 0}, {"nombre": "Manzana", "grupo": "fruta", "kcal": 52, "proteina": 0.3, "hidratos": 13.8, "grasa": 0.2, "racion_g": 180, "racion": "1 manzana", "id": 61, "propio": 0}, {"nombre": "Mayonesa", "grupo": "grasa", "kcal": 680, "proteina": 1, "hidratos": 1.5, "grasa": 75, "racion_g": 15, "racion": "1 cucharada", "id": 74, "propio": 0}, {"nombre": "Melón", "grupo": "fruta", "kcal": 34, "proteina": 0.8, "hidratos": 8.2, "grasa": 0.2, "racion_g": 200, "racion": "1 tajada", "id": 69, "propio": 0}, {"nombre": "Merluza al horno", "grupo": "proteina", "kcal": 90, "proteina": 18, "hidratos": 0, "grasa": 1.8, "racion_g": 150, "racion": "1 ración", "id": 15, "propio": 0}, {"nombre": "Miel", "grupo": "dulce", "kcal": 304, "proteina": 0.3, "hidratos": 82, "grasa": 0, "racion_g": 10, "racion": "1 cucharadita", "id": 90, "propio": 0}, {"nombre": "Mozzarella", "grupo": "lacteo", "kcal": 250, "proteina": 18, "hidratos": 2, "grasa": 19, "racion_g": 60, "racion": "media bola", "id": 46, "propio": 0}, {"nombre": "Muslo de pollo asado sin piel", "grupo": "proteina", "kcal": 179, "proteina": 24.8, "hidratos": 0, "grasa": 8.2, "racion_g": 120, "racion": "1 muslo", "id": 3, "propio": 0}, {"nombre": "Naranja", "grupo": "fruta", "kcal": 47, "proteina": 0.9, "hidratos": 11.8, "grasa": 0.1, "racion_g": 160, "racion": "1 naranja", "id": 63, "propio": 0}, {"nombre": "Nueces", "grupo": "grasa", "kcal": 654, "proteina": 15.2, "hidratos": 13.7, "grasa": 65.2, "racion_g": 30, "racion": "1 puñado", "id": 75, "propio": 0}, {"nombre": "Paella mixta", "grupo": "plato", "kcal": 160, "proteina": 8, "hidratos": 20, "grasa": 5, "racion_g": 300, "racion": "1 plato", "id": 80, "propio": 0}, {"nombre": "Pan blanco", "grupo": "cereal", "kcal": 265, "proteina": 9, "hidratos": 49, "grasa": 3.2, "racion_g": 40, "racion": "1 rebanada", "id": 29, "propio": 0}, {"nombre": "Pan de molde", "grupo": "cereal", "kcal": 260, "proteina": 8, "hidratos": 48, "grasa": 3.8, "racion_g": 28, "racion": "1 rebanada", "id": 31, "propio": 0}, {"nombre": "Pan integral", "grupo": "cereal", "kcal": 247, "proteina": 13, "hidratos": 41, "grasa": 3.4, "racion_g": 40, "racion": "1 rebanada", "id": 30, "propio": 0}, {"nombre": "Pasta cocida", "grupo": "cereal", "kcal": 158, "proteina": 5.8, "hidratos": 31, "grasa": 0.9, "racion_g": 200, "racion": "1 plato", "id": 25, "propio": 0}, {"nombre": "Patata cocida", "grupo": "cereal", "kcal": 87, "proteina": 1.9, "hidratos": 20, "grasa": 0.1, "racion_g": 170, "racion": "1 mediana", "id": 26, "propio": 0}, {"nombre": "Patatas chips", "grupo": "dulce", "kcal": 536, "proteina": 7, "hidratos": 53, "grasa": 35, "racion_g": 40, "racion": "1 bolsa pequeña", "id": 91, "propio": 0}, {"nombre": "Patatas fritas", "grupo": "cereal", "kcal": 312, "proteina": 3.4, "hidratos": 41, "grasa": 15, "racion_g": 120, "racion": "1 ración", "id": 27, "propio": 0}, {"nombre": "Pechuga de pavo en lonchas", "grupo": "proteina", "kcal": 104, "proteina": 18, "hidratos": 3, "grasa": 2, "racion_g": 40, "racion": "2 lonchas", "id": 4, "propio": 0}, {"nombre": "Pechuga de pollo a la plancha", "grupo": "proteina", "kcal": 165, "proteina": 31, "hidratos": 0, "grasa": 3.6, "racion_g": 130, "racion": "1 filete", "id": 2, "propio": 0}, {"nombre": "Pepino", "grupo": "verdura", "kcal": 15, "proteina": 0.7, "hidratos": 3.6, "grasa": 0.1, "racion_g": 150, "racion": "medio pepino", "id": 58, "propio": 0}, {"nombre": "Pera", "grupo": "fruta", "kcal": 57, "proteina": 0.4, "hidratos": 15.2, "grasa": 0.1, "racion_g": 170, "racion": "1 pera", "id": 65, "propio": 0}, {"nombre": "Pimiento rojo", "grupo": "verdura", "kcal": 31, "proteina": 1, "hidratos": 6, "grasa": 0.3, "racion_g": 130, "racion": "1 pimiento", "id": 50, "propio": 0}, {"nombre": "Pizza margarita", "grupo": "plato", "kcal": 250, "proteina": 11, "hidratos": 31, "grasa": 9, "racion_g": 300, "racion": "1 pizza", "id": 81, "propio": 0}, {"nombre": "Plátano", "grupo": "fruta", "kcal": 89, "proteina": 1.1, "hidratos": 22.8, "grasa": 0.3, "racion_g": 120, "racion": "1 plátano", "id": 62, "propio": 0}, {"nombre": "Puré de patata", "grupo": "cereal", "kcal": 105, "proteina": 2, "hidratos": 16, "grasa": 3.8, "racion_g": 200, "racion": "1 plato", "id": 28, "propio": 0}, {"nombre": "Queso curado", "grupo": "lacteo", "kcal": 410, "proteina": 26, "hidratos": 1, "grasa": 34, "racion_g": 30, "racion": "2 cuñas", "id": 45, "propio": 0}, {"nombre": "Queso fresco", "grupo": "lacteo", "kcal": 175, "proteina": 12, "hidratos": 3.5, "grasa": 12.5, "racion_g": 60, "racion": "1 tarrina", "id": 44, "propio": 0}, {"nombre": "Queso fresco batido 0 %", "grupo": "lacteo", "kcal": 46, "proteina": 8, "hidratos": 3.5, "grasa": 0.1, "racion_g": 200, "racion": "1 bol", "id": 43, "propio": 0}, {"nombre": "Quinoa cocida", "grupo": "cereal", "kcal": 120, "proteina": 4.4, "hidratos": 21.3, "grasa": 1.9, "racion_g": 180, "racion": "1 plato", "id": 36, "propio": 0}, {"nombre": "Refresco de cola", "grupo": "bebida", "kcal": 42, "proteina": 0, "hidratos": 10.6, "grasa": 0, "racion_g": 330, "racion": "1 lata", "id": 92, "propio": 0}, {"nombre": "Salmón a la plancha", "grupo": "proteina", "kcal": 206, "proteina": 22, "hidratos": 0, "grasa": 12.4, "racion_g": 130, "racion": "1 lomo", "id": 14, "propio": 0}, {"nombre": "Sandía", "grupo": "fruta", "kcal": 30, "proteina": 0.6, "hidratos": 7.6, "grasa": 0.2, "racion_g": 250, "racion": "1 tajada", "id": 70, "propio": 0}, {"nombre": "Sardinas en aceite", "grupo": "proteina", "kcal": 208, "proteina": 24.6, "hidratos": 0, "grasa": 11.5, "racion_g": 80, "racion": "1 lata", "id": 17, "propio": 0}, {"nombre": "Ternera magra a la plancha", "grupo": "proteina", "kcal": 200, "proteina": 29, "hidratos": 0, "grasa": 9, "racion_g": 130, "racion": "1 filete", "id": 5, "propio": 0}, {"nombre": "Tofu firme", "grupo": "proteina", "kcal": 140, "proteina": 15, "hidratos": 3, "grasa": 8, "racion_g": 125, "racion": "medio bloque", "id": 18, "propio": 0}, {"nombre": "Tomate", "grupo": "verdura", "kcal": 18, "proteina": 0.9, "hidratos": 3.9, "grasa": 0.2, "racion_g": 150, "racion": "1 tomate", "id": 47, "propio": 0}, {"nombre": "Tortilla de patatas", "grupo": "plato", "kcal": 190, "proteina": 6, "hidratos": 14, "grasa": 12, "racion_g": 150, "racion": "1 pincho", "id": 79, "propio": 0}, {"nombre": "Tortilla de trigo", "grupo": "cereal", "kcal": 310, "proteina": 8, "hidratos": 51, "grasa": 8, "racion_g": 40, "racion": "1 tortilla", "id": 32, "propio": 0}, {"nombre": "Uvas", "grupo": "fruta", "kcal": 69, "proteina": 0.7, "hidratos": 18.1, "grasa": 0.2, "racion_g": 120, "racion": "1 racimo", "id": 67, "propio": 0}, {"nombre": "Vino tinto", "grupo": "bebida", "kcal": 85, "proteina": 0.1, "hidratos": 2.6, "grasa": 0, "racion_g": 125, "racion": "1 copa", "id": 95, "propio": 0}, {"nombre": "Yogur griego", "grupo": "lacteo", "kcal": 115, "proteina": 5, "hidratos": 4, "grasa": 9, "racion_g": 125, "racion": "1 yogur", "id": 42, "propio": 0}, {"nombre": "Yogur natural", "grupo": "lacteo", "kcal": 61, "proteina": 3.5, "hidratos": 4.7, "grasa": 3.3, "racion_g": 125, "racion": "1 yogur", "id": 41, "propio": 0}, {"nombre": "Zanahoria", "grupo": "verdura", "kcal": 41, "proteina": 0.9, "hidratos": 9.6, "grasa": 0.2, "racion_g": 70, "racion": "1 zanahoria", "id": 51, "propio": 0}, {"nombre": "Zumo de naranja", "grupo": "bebida", "kcal": 45, "proteina": 0.7, "hidratos": 10.4, "grasa": 0.2, "racion_g": 200, "racion": "1 vaso", "id": 93, "propio": 0}], "actividad": {"sedentario": 1.2, "ligero": 1.375, "moderado": 1.55, "alto": 1.725}, "ajuste": {"perder": 0.85, "mantener": 1.0, "ganar": 1.1}, "proteina": {"perder": 1.6, "mantener": 1.2, "ganar": 1.6}, "minimo": {"hombre": 1500, "mujer": 1200, "otro": 1350}, "constante": {"hombre": 5, "mujer": -161, "otro": -78}, "ejercicios": {"caminar": ["Caminar", 3.5], "correr": ["Correr", 9.8], "bici": ["Bicicleta", 7.5], "pesas": ["Pesas", 3.5], "natacion": ["Natación", 5.8], "futbol": ["Fútbol", 7.0], "baloncesto": ["Baloncesto", 6.5], "eliptica": ["Elíptica", 5.0], "baile": ["Baile", 5.0], "yoga": ["Yoga", 2.5], "otro": ["Otro", 4.0]}, "misiones": {"primer": ["Enciende el fuego", "Apunta tu primera comida del día", 20], "comidas": ["Tres leños", "Apunta algo en tres comidas distintas", 30], "verde": ["De la huerta", "Come dos raciones de fruta o verdura", 20], "proteina": ["Brasa fuerte", "Llega a tu proteína del día", 30], "rango": ["Fuego estable", "Acaba el día cerca de tu objetivo, sin quedarte corto", 40]}, "etapas": [[1, "Chispa"], [3, "Ascua"], [6, "Llama"], [10, "Hoguera"], [15, "Sol"]]};
 // Copia en JavaScript de las reglas del servidor, para la demo y la versión de móvil, que no usan servidor.
 // construir.py le inyecta las constantes de Python (C); tests/test_demo.py compara ambos.
 function crearMotor(C, leer, guardar) {
   const M = ["kcal", "proteina", "hidratos", "grasa"];
   const r1 = x => Math.round(x * 10) / 10;
   const llano = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const vacio = () => ({ perfil: null, propios: [], entradas: [], objetivos: {}, id: 1, extra: 0 });
-  let S = leer() || vacio();
+  const vacio = () => ({ perfil: null, propios: [], entradas: [], objetivos: {}, pesos: {}, agua: {}, ejercicios: [], id: 1, extra: 0 });
+  const fecha = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Completa los datos guardados por versiones anteriores, que no tenían peso, agua ni ejercicio.
+  const poner = x => {
+    S = { ...vacio(), ...x };
+    if (S.perfil && !Object.keys(S.pesos).length) S.pesos[fecha(new Date())] = S.perfil.peso;
+  };
+  let S; poner(leer());
   const alimentos = () => [...S.propios, ...C.foods];
   const falla = t => { throw new Error(t); };
 
@@ -177,7 +210,23 @@ function crearMotor(C, leer, guardar) {
     for (const d in dias) for (const m of misiones(dias[d], S.objetivos[d] || actual, d < hoy)) if (m.hecha) xp += m.xp;
     const es = dias[dia] || [], o = S.objetivos[dia] || actual;
     return { perfil: S.perfil, objetivo: Object.fromEntries(M.map(m => [m, o[m]])), gasto: actual.gasto, aviso: actual.aviso, entradas: es,
-      total: Object.fromEntries(M.map(m => [m, r1(suma(es, m))])), misiones: misiones(es, o, dia < hoy), juego: juego(xp), dias: Object.keys(dias).length };
+      total: Object.fromEntries(M.map(m => [m, r1(suma(es, m))])), misiones: misiones(es, o, dia < hoy), juego: juego(xp), dias: Object.keys(dias).length,
+      agua: S.agua[dia] || 0, ejercicios: S.ejercicios.filter(e => e.dia === dia) };
+  }
+  function aplicarPeso(hoy) {
+    const ult = Object.keys(S.pesos).sort().pop();
+    if (S.perfil.peso === S.pesos[ult]) return;
+    S.perfil = { ...S.perfil, peso: S.pesos[ult] }; S.objetivos[hoy] = objetivo(S.perfil);
+  }
+  function progreso(hasta, cuantos) {
+    const dias = [];
+    for (let i = cuantos - 1; i >= 0; i--) {
+      const x = new Date(hasta + "T12:00"); x.setDate(x.getDate() - i);
+      const dia = fecha(x), es = S.entradas.filter(e => e.dia === dia);
+      dias.push({ dia, kcal: es.length ? Math.round(suma(es, "kcal")) : null, proteina: es.length ? Math.round(suma(es, "proteina")) : null,
+        objetivo: S.objetivos[dia]?.kcal ?? null, agua: S.agua[dia] || 0, minutos: suma(S.ejercicios.filter(e => e.dia === dia), "minutos") });
+    }
+    return { pesos: Object.keys(S.pesos).sort().map(dia => ({ dia, peso: S.pesos[dia] })), dias };
   }
   async function api(ruta, metodo = "GET", b) {
     const u = new URL(ruta, "http://x/"), q = u.searchParams, via = metodo + " " + u.pathname.split("/")[1];
@@ -189,8 +238,11 @@ function crearMotor(C, leer, guardar) {
       return alimentos().filter(a => ps.every(p => llano(a.nombre).includes(p)))
         .sort((a, c) => (usos[c.nombre] || 0) - (usos[a.nombre] || 0) || clave(a) - clave(c)).slice(0, 40);
     }
+    if (via === "GET progreso") return progreso(q.get("hasta"), Number(q.get("dias") || 7));
     let res = null;
+    const ultimo = u.pathname.split("/")[2];
     if (via === "PUT perfil") {
+      if (S.perfil?.peso !== b.peso) S.pesos[q.get("hoy")] = b.peso;
       S.perfil = b; res = objetivo(b); S.objetivos[q.get("hoy")] = res;
     } else if (via === "POST alimentos") {
       const nombre = b.nombre.trim();
@@ -201,19 +253,32 @@ function crearMotor(C, leer, guardar) {
     } else if (via === "POST entradas") {
       const a = alimentos().find(x => x.id === b.alimento_id) || falla("Ese alimento no existe");
       S.objetivos[b.dia] ||= objetivo(S.perfil);
-      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos };
+      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos, hora: b.hora || null };
       for (const m of M) e[m] = r1(a[m] * b.gramos / 100);
       S.entradas.push(e); res = { id: e.id };
     } else if (via === "DELETE entradas") {
-      const id = Number(u.pathname.split("/")[2]); S.entradas = S.entradas.filter(e => e.id !== id);
+      S.entradas = S.entradas.filter(e => e.id !== Number(ultimo));
+    } else if (via === "PUT peso") {
+      S.pesos[b.dia] = b.peso; aplicarPeso(q.get("hoy")); res = b;
+    } else if (via === "DELETE peso") {
+      if (Object.keys(S.pesos).length < 2) falla("Tiene que quedar al menos un peso");
+      delete S.pesos[ultimo]; aplicarPeso(q.get("hoy"));
+    } else if (via === "PUT agua") {
+      S.agua[b.dia] = b.ml; res = b;
+    } else if (via === "POST ejercicios") {
+      const e = { id: S.id++, dia: b.dia, hora: b.hora || null, tipo: b.tipo, minutos: b.minutos,
+        kcal: Math.round(C.ejercicios[b.tipo][1] * S.perfil.peso * b.minutos / 60) };
+      S.ejercicios.push(e); res = { id: e.id, kcal: e.kcal };
+    } else if (via === "DELETE ejercicios") {
+      S.ejercicios = S.ejercicios.filter(e => e.id !== Number(ultimo));
     }
     guardar(S); return res;
   }
   return {
     api,
     vacia: () => !S.perfil,
-    reiniciar() { S = vacio(); guardar(S); },
-    copia: () => JSON.stringify({ app: "ascua", version: 1, datos: S }),
+    reiniciar() { poner(null); guardar(S); },
+    copia: () => JSON.stringify({ app: "ascua", version: 2, datos: S }),
     restaurar(texto) {
       const mal = () => falla("Ese archivo no es una copia de Ascua");
       let d; try { d = JSON.parse(texto); } catch { mal(); }
@@ -222,8 +287,11 @@ function crearMotor(C, leer, guardar) {
         || !["edad", "altura", "peso"].every(k => num(x.perfil[k])) || !x.objetivos || !Array.isArray(x.propios) || !Array.isArray(x.entradas)
         || ![...x.entradas, ...x.propios].every(e => typeof e.nombre === "string" && M.every(m => num(e[m])))
         || !x.entradas.every(e => num(e.id) && num(e.gramos) && /^\d{4}-\d\d-\d\d$/.test(e.dia))
+        || ![...x.entradas, ...(x.ejercicios || [])].every(e => e.hora == null || /^\d\d:\d\d$/.test(e.hora))
+        || ![x.pesos, x.agua].every(o => Object.entries(o || {}).every(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && num(v)))
+        || !(x.ejercicios || []).every(e => num(e.id) && C.ejercicios[e.tipo] && num(e.minutos) && num(e.kcal) && /^\d{4}-\d\d-\d\d$/.test(e.dia))
         || !x.propios.every(a => num(a.racion_g)) || !Object.values(x.objetivos).every(o => M.every(m => num(o[m])))) mal();
-      S = { ...vacio(), ...x, extra: 0, id: 1 + Math.max(Number(x.id) || 0, ...x.entradas.map(e => e.id)) }; guardar(S);
+      poner({ ...x, extra: 0, id: 1 + Math.max(Number(x.id) || 0, ...x.entradas.map(e => e.id)) }); guardar(S);
     },
     etapaSiguiente(hoy) {
       const j = estado(hoy, hoy).juego;
@@ -248,6 +316,13 @@ globalThis.ASCUA_INICIO = async hoy => {
     await motor.api("entradas", "POST", { dia, comida, alimento_id: a.id, gramos });
   };
   for (const x of [["desayuno", "Pan integral", 80], ["desayuno", "Aceite de oliva", 15], ["desayuno", "Leche semidesnatada", 250], ["comida", "Pasta cocida", 300], ["comida", "Pechuga de pollo a la plancha", 160], ["comida", "Tomate", 150], ["picoteo", "Plátano", 120], ["picoteo", "Nueces", 35], ["cena", "Tortilla de patatas", 250], ["cena", "Ensalada mixta sin aliñar", 200], ["cena", "Aceite de oliva", 15]]) await come(d1, ...x);
+  const atras = k => { const x = new Date(hoy + "T12:00"); x.setDate(x.getDate() - k); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+  for (const [k, pan, pasta] of [[2, 80, 340], [3, 120, 380], [5, 60, 300], [6, 100, 420]]) {
+    for (const x of [["desayuno", "Pan integral", pan], ["desayuno", "Yogur natural", 125], ["comida", "Pasta cocida", pasta], ["comida", "Atún en aceite escurrido", 104], ["cena", "Tortilla de patatas", 280], ["cena", "Manzana", 180]]) await come(atras(k), ...x);
+  }
+  for (const [k, ml] of [[6, 1250], [5, 1500], [3, 1000], [2, 1750], [1, 1500], [0, 750]]) await motor.api("agua", "PUT", { dia: atras(k), ml });
+  for (const [k, tipo, minutos] of [[6, "caminar", 45], [4, "pesas", 50], [1, "correr", 30]]) await motor.api("ejercicios", "POST", { dia: atras(k), tipo, minutos });
+  for (const [k, peso] of [[35, 73.4], [28, 73], [21, 72.6], [14, 72.8], [7, 72.2]]) await motor.api("peso?hoy=" + hoy, "PUT", { dia: atras(k), peso });
   for (const x of [["desayuno", "Copos de avena en crudo", 60], ["desayuno", "Leche semidesnatada", 250], ["desayuno", "Plátano", 120], ["comida", "Lentejas cocidas", 300]]) await come(hoy, ...x);
 };
 
@@ -384,8 +459,11 @@ const n = (x, d = 0) => Number(x).toLocaleString("es-ES", { maximumFractionDigit
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hoy = () => iso(new Date());
 const COMIDAS = { desayuno: "Desayuno", comida: "Comida", cena: "Cena", picoteo: "Picoteo" };
+const EJERCICIOS = { caminar: "Caminar", correr: "Correr", bici: "Bicicleta", pesas: "Pesas", natacion: "Natación", futbol: "Fútbol", baloncesto: "Baloncesto", eliptica: "Elíptica", baile: "Baile", yoga: "Yoga", otro: "Otro" };
+const ahora = () => new Date().toTimeString().slice(0, 5);
+const corto = (d, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(d + "T12:00").toLocaleDateString("es-ES", o);
 const vista = $("#vista"), hoja = $("#hoja"), barra = $("#barra");
-let dia = hoy(), ultimoHoy = dia, pantalla = "hoy", datos = null, parar = () => {}, turno = 0;
+let dia = hoy(), ultimoHoy = dia, pantalla = "hoy", rango = 7, datos = null, parar = () => {}, turno = 0;
 
 async function api(ruta, metodo = "GET", cuerpo) {
   if (globalThis.ASCUA_API) return globalThis.ASCUA_API(ruta, metodo, cuerpo); // demo sin servidor
@@ -437,8 +515,9 @@ function pintar() {
   parar(); parar = () => {};
   const nuevo = !datos.perfil;
   barra.hidden = nuevo;
-  if (nuevo || pantalla === "perfil") pintarPerfil(nuevo); else pintarHoy();
+  if (nuevo || pantalla === "perfil") pintarPerfil(nuevo); else if (pantalla === "progreso") pintarProgreso(); else pintarHoy();
   barra.querySelectorAll("[data-ir]").forEach(b => b.dataset.ir === pantalla ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  globalThis.ASCUA_TRAS_PINTAR?.();
 }
 
 function pintarHoy() {
@@ -464,14 +543,23 @@ function pintarHoy() {
   <section><h2>Comidas</h2>${Object.entries(COMIDAS).map(([k, l]) => {
     const es = entradas.filter(e => e.comida === k);
     return `<div class="toma"><header><h3>${l}</h3>${es.length ? `<small>${n(es.reduce((s, e) => s + e.kcal, 0))} kcal</small>` : ""}<button class="mas" data-apuntar="${k}" aria-label="Apuntar en ${l.toLowerCase()}">+</button></header>
-    <ul>${es.map(e => `<li><span>${esc(e.nombre)} <small>${n(e.gramos)} g</small></span><span>${n(e.kcal)}</span><button class="quitar" data-quitar="${e.id}" aria-label="Quitar ${esc(e.nombre)}">×</button></li>`).join("")}</ul></div>`;
+    <ul>${es.map(e => `<li><span>${esc(e.nombre)} <small>${n(e.gramos)} g${e.hora ? `, ${esc(e.hora)}` : ""}</small></span><span>${n(e.kcal)}</span><button class="quitar" data-quitar="${e.id}" aria-label="Quitar ${esc(e.nombre)}">×</button></li>`).join("")}</ul></div>`;
   }).join("")}</section>
+  <section><h2>Agua</h2><div class="agua"><p><b>${n(datos.agua)} ml</b></p>
+    <button class="mas" data-agua="-250" aria-label="Quitar 250 ml" ${datos.agua ? "" : "disabled"}>-</button><button class="secundario" data-agua="250">+ 1 vaso (250 ml)</button></div></section>
+  <section><h2>Ejercicio</h2><div class="toma"><ul>${datos.ejercicios.map(e => `<li><span>${esc(EJERCICIOS[e.tipo] || e.tipo)} <small>${n(e.minutos)} min${e.hora ? `, ${esc(e.hora)}` : ""}</small></span><span>${n(e.kcal)} kcal</span><button class="quitar" data-quitar-ejercicio="${e.id}" aria-label="Quitar ${esc(EJERCICIOS[e.tipo] || e.tipo)}">×</button></li>`).join("")}</ul>
+    <button class="secundario" id="ejercicio">Apuntar ejercicio</button>
+    ${datos.ejercicios.length ? `<p class="nota" style="margin-top:.5rem">Gasto aproximado. No cambia tu objetivo, porque tu nivel de actividad ya lo tiene en cuenta.</p>` : ""}</div></section>
   <section><h2>Misiones del día</h2><ul>${misiones.map(m => `<li class="tarea ${m.hecha ? "hecha" : ""}"><span class="casilla" role="img" aria-label="${m.hecha ? "Conseguida" : "Pendiente"}"></span>
     <div><b>${esc(m.nombre)}</b><br><small>${esc(m.texto)}${m.progreso && !m.hecha ? ` (${n(m.progreso[0])} de ${n(m.progreso[1])}${m.clave === "proteina" ? " g" : ""})` : ""}${m.clave === "rango" && esHoy ? ". Se valora al terminar el día" : ""}</small></div><span class="xp">+${m.xp}</span></li>`).join("")}</ul></section>`;
   parar = dibujar($(".horno"), j.etapa, !entradas.length);
   const mover = x => { const d = new Date(dia + "T12:00"); d.setDate(d.getDate() + x); dia = iso(d); cargar(); };
   $("#antes").onclick = () => mover(-1);
   $("#despues").onclick = () => mover(1);
+  const accion = f => async ev => { ev.currentTarget.disabled = true; try { await f(); } catch (e) { avisar(e.message); } cargar(); };
+  vista.querySelectorAll("[data-agua]").forEach(b => b.onclick = accion(() => api("agua", "PUT", { dia, ml: Math.min(10000, Math.max(0, datos.agua + Number(b.dataset.agua))) })));
+  vista.querySelectorAll("[data-quitar-ejercicio]").forEach(b => b.onclick = accion(() => api("ejercicios/" + b.dataset.quitarEjercicio, "DELETE")));
+  $("#ejercicio").onclick = apuntarEjercicio;
   vista.querySelectorAll("[data-quitar]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("entradas/" + b.dataset.quitar, "DELETE"); } catch (e) { avisar(e.message); }
@@ -517,6 +605,112 @@ function pintarPerfil(nuevo) {
   };
 }
 
+/* ---- Progreso ---- */
+const media = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+
+// Barras por día. Al tocar una, se lee su valor debajo del título.
+function barras(caja, dias, clave, leer, conMeta) {
+  const w = caja.clientWidth, h = 150, base = h - 20, hueco = w / dias.length, ancho = Math.min(24, Math.max(3, hueco - (dias.length > 10 ? 2 : 8)));
+  const max = Math.max(1, ...dias.map(d => d[clave] || 0), ...(conMeta ? dias.map(d => d.objetivo || 0) : [])) * 1.05;
+  const x = i => hueco * (i + .5), y = v => base - v / max * (base - 4), cada = dias.length > 10 ? 7 : 1;
+  caja.innerHTML = `<p class="lectura" aria-live="polite"></p><svg width="${w}" height="${h}" aria-hidden="true">
+    <path d="M0 ${base + .5}H${w}" stroke="#B9C6E6"/>
+    ${dias.map((d, i) => { const v = d[clave] || 0, t = y(v), r = Math.min(4, ancho / 2, base - t);
+      return v ? `<path class="barra" data-i="${i}" d="M${x(i) - ancho / 2} ${base}V${t + r}q0 ${-r} ${r} ${-r}h${ancho - 2 * r}q${r} 0 ${r} ${r}V${base}z"/>` : ""; }).join("")}
+    ${conMeta ? dias.map((d, i) => d.objetivo ? `<path class="meta" d="M${x(i) - hueco / 2} ${y(d.objetivo)}h${hueco}"/>` : "").join("") : ""}
+    ${dias.map((d, i) => (dias.length - 1 - i) % cada ? "" : `<text x="${Math.min(w - 12, Math.max(12, x(i)))}" y="${h - 3}">${cada === 1 ? corto(d.dia, { weekday: "short" }) : corto(d.dia, { day: "numeric", month: "numeric" })}</text>`).join("")}
+    ${dias.map((d, i) => `<rect data-i="${i}" x="${hueco * i}" width="${hueco}" height="${h}" fill="transparent"/>`).join("")}</svg>`;
+  const ver = i => {
+    $(".lectura", caja).textContent = `${corto(dias[i].dia)}: ${leer(dias[i])}`;
+    caja.querySelectorAll(".barra").forEach(b => b.classList.toggle("elegida", Number(b.dataset.i) === i));
+  };
+  const tocar = e => { const r = e.target.closest("rect"); if (r) ver(Number(r.dataset.i)); };
+  caja.onpointermove = tocar; caja.onpointerdown = tocar;
+  ver(dias.length - 1);
+}
+
+function lineaPeso(caja, pesos) {
+  const w = caja.clientWidth, h = 160, t = p => new Date(p.dia + "T12:00").getTime();
+  const vs = pesos.map(p => p.peso), min = Math.min(...vs) - 1, max = Math.max(...vs) + 1, t0 = t(pesos[0]), t1 = t(pesos.at(-1));
+  const x = p => 10 + (t1 === t0 ? .5 : (t(p) - t0) / (t1 - t0)) * (w - 20), y = v => 8 + (max - v) / (max - min) * (h - 36);
+  caja.innerHTML = `<p class="lectura" aria-live="polite"></p><svg width="${w}" height="${h}" aria-hidden="true">
+    <path d="M0 ${h - 19.5}H${w}" stroke="#B9C6E6"/>
+    <path class="linea" d="${pesos.map((p, i) => `${i ? "L" : "M"}${x(p)} ${y(p.peso)}`).join("")}"/>
+    ${pesos.map((p, i) => `<circle data-i="${i}" cx="${x(p)}" cy="${y(p.peso)}" r="${pesos.length > 40 ? 2.5 : 4}"/>`).join("")}
+    <text class="izq" x="0" y="${h - 3}">${corto(pesos[0].dia, { day: "numeric", month: "short" })}</text>${pesos.length > 1 ? `<text class="der" x="${w}" y="${h - 3}">${corto(pesos.at(-1).dia, { day: "numeric", month: "short" })}</text>` : ""}</svg>`;
+  const ver = i => {
+    $(".lectura", caja).textContent = `${corto(pesos[i].dia)}: ${n(pesos[i].peso, 1)} kg`;
+    caja.querySelectorAll("circle").forEach((c, k) => c.classList.toggle("elegida", k === i));
+  };
+  caja.onpointermove = caja.onpointerdown = e => {
+    const px = e.clientX - caja.getBoundingClientRect().left;
+    ver(pesos.reduce((m, p, i) => Math.abs(x(p) - px) < Math.abs(x(pesos[m]) - px) ? i : m, 0));
+  };
+  ver(pesos.length - 1);
+}
+
+async function pintarProgreso() {
+  const mio = turno;
+  let p;
+  try { p = await api(`progreso?hasta=${hoy()}&dias=${rango}`); } catch (e) { return avisar(e.message); }
+  if (mio !== turno || pantalla !== "progreso") return;
+  const { dias, pesos } = p, cerrados = dias.filter(d => d.kcal !== null && d.dia < hoy()), conAgua = dias.filter(d => d.agua);
+  const dato = (v, l) => `<div><b>${v}</b><span class="nota">${l}</span></div>`, kcal = media(cerrados.map(d => d.kcal)), prot = media(cerrados.map(d => d.proteina)), agua = media(conAgua.map(d => d.agua));
+  const cambio = pesos.length > 1 ? pesos.at(-1).peso - pesos[0].peso : 0;
+  vista.innerHTML = `<section><h2>Progreso</h2>${opciones("rango", { 7: "7 días", 30: "30 días" }, String(rango))}
+    <div class="datos">${dato(kcal === null ? "Sin datos" : n(kcal) + " kcal", "de media al día")}${dato(prot === null ? "Sin datos" : n(prot) + " g", "de proteína al día")}${dato(agua === null ? "Sin datos" : n(agua) + " ml", "de agua al día")}${dato(n(dias.reduce((s, d) => s + d.minutos, 0)) + " min", "de ejercicio en total")}</div>
+    <p class="nota">Las medias cuentan solo los días apuntados. Hoy no entra en las de comida hasta que termine.</p></section>
+  <section><h2>Peso</h2><div id="g-peso" class="grafica"></div>
+    ${pesos.length > 1 ? `<p class="nota">${cambio ? `${cambio > 0 ? "+" : "−"}${n(Math.abs(cambio), 1)} kg` : "Sin cambios"} desde el ${corto(pesos[0].dia, { day: "numeric", month: "long" })}. Es normal que varíe uno o dos kilos de un día a otro.</p>` : `<p class="nota">Apunta tu peso de vez en cuando y aquí verás cómo cambia.</p>`}
+    <button class="secundario" id="peso">Apuntar peso</button></section>
+  <section><h2>Calorías</h2><div id="g-kcal" class="grafica"></div><p class="nota">La línea discontinua es tu objetivo de cada día.</p></section>
+  <section><h2>Agua</h2><div id="g-agua" class="grafica"></div></section>
+  <section><h2>Ejercicio</h2><div id="g-ejercicio" class="grafica"></div></section>
+  <section><details><summary>Ver los datos en una tabla</summary><div class="tabla"><table><thead><tr><th>Día</th><th>kcal</th><th>Objetivo</th><th>Agua (ml)</th><th>Ejerc. (min)</th></tr></thead><tbody>${[...dias].reverse().map(d =>
+    `<tr><td>${corto(d.dia, { day: "numeric", month: "short" })}</td><td>${d.kcal === null ? "" : n(d.kcal)}</td><td>${d.objetivo ? n(d.objetivo) : ""}</td><td>${d.agua ? n(d.agua) : ""}</td><td>${d.minutos || ""}</td></tr>`).join("")}</tbody></table></div></details>
+    <details><summary>Ver o borrar pesos</summary><div class="toma"><ul>${[...pesos].reverse().map(x => `<li><span>${corto(x.dia, { day: "numeric", month: "long", year: "numeric" })}</span><span>${n(x.peso, 1)} kg</span><button class="quitar" data-quitar-peso="${esc(x.dia)}" aria-label="Quitar el peso del ${corto(x.dia)}" ${pesos.length < 2 ? "disabled" : ""}>×</button></li>`).join("")}</ul></div></details></section>`;
+  const graficas = () => {
+    if (!$("#g-peso")) return;
+    lineaPeso($("#g-peso"), pesos);
+    barras($("#g-kcal"), dias, "kcal", d => d.kcal === null ? "sin apuntar" : `${n(d.kcal)} kcal${d.objetivo ? ` de ${n(d.objetivo)}` : ""}`, true);
+    barras($("#g-agua"), dias, "agua", d => `${n(d.agua)} ml`);
+    barras($("#g-ejercicio"), dias, "minutos", d => `${n(d.minutos)} min`);
+  };
+  graficas(); addEventListener("resize", graficas); parar = () => removeEventListener("resize", graficas);
+  vista.querySelectorAll("[name=rango]").forEach(r => r.onchange = () => { rango = Number(r.value); pintar(); });
+  $("#peso").onclick = apuntarPeso;
+  vista.querySelectorAll("[data-quitar-peso]").forEach(b => b.onclick = async () => {
+    try { await api(`peso/${b.dataset.quitarPeso}?hoy=${hoy()}`, "DELETE"); } catch (e) { avisar(e.message); }
+    cargar();
+  });
+}
+
+function formulario(titulo, cuerpo, boton, enviar) {
+  hoja.innerHTML = `<div class="hoja">${cabeza(titulo)}<form>${cuerpo}<p class="error" role="alert"></p><button class="principal">${boton}</button></form></div>`;
+  $("form", hoja).onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $(".principal", hoja); b.disabled = true;
+    try { await enviar(Object.fromEntries(new FormData(ev.target))); hoja.close(); cargar(); }
+    catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
+  };
+  if (!hoja.open) hoja.showModal();
+  hoja.scrollTop = 0;
+}
+
+function apuntarPeso() {
+  formulario("Apuntar peso", `<label for="kg">Peso (kg)</label><input id="kg" name="peso" type="number" inputmode="decimal" min="30" max="300" step="0.1" required value="${datos.perfil.peso}">
+    <label for="cuando">Día</label><input id="cuando" name="dia" type="date" max="${hoy()}" required value="${hoy()}">
+    <p class="nota" style="margin-top:1rem">Si es tu peso más reciente, también actualiza tu perfil y tu objetivo desde hoy.</p>`, "Guardar peso",
+    f => api("peso?hoy=" + hoy(), "PUT", { dia: f.dia, peso: Number(f.peso) }));
+}
+
+const campoHora = () => `<label for="hora">Hora (opcional)</label><input id="hora" name="hora" type="time" value="${dia === hoy() ? ahora() : ""}">`;
+function apuntarEjercicio() {
+  formulario("Apuntar ejercicio", `<label for="tipo">Actividad</label><select id="tipo" name="tipo">${Object.entries(EJERCICIOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+    <div class="campos"><div><label for="minutos">Minutos</label><input id="minutos" name="minutos" type="number" inputmode="numeric" min="1" max="600" required value="30"></div><div>${campoHora()}</div></div>`, "Apuntar",
+    f => api("ejercicios", "POST", { dia, tipo: f.tipo, minutos: Number(f.minutos), hora: f.hora || null }));
+}
+
 /* ---- Apuntar ---- */
 const cabeza = t => `<div class="cabeza"><h2>${t}</h2><button type="button" class="secundario" data-cerrar>Cerrar</button></div>`;
 function comidaPorHora() { const h = new Date().getHours(); return h < 12 ? "desayuno" : h < 17 ? "comida" : h < 20 ? "picoteo" : "cena"; }
@@ -550,6 +744,7 @@ function cantidad(a, comida) {
     <div class="fichas">${[.5, 1, 1.5, 2].map(x => `<button type="button" class="secundario" data-g="${Math.round(r * x)}">${x === 1 ? esc(a.racion) : "× " + n(x, 1)}</button>`).join("")}</div>
     <p class="valor"></p><p class="nota" id="m"></p>
     <fieldset><legend>¿Cuándo?</legend>${opciones("comida", COMIDAS, comida || comidaPorHora())}</fieldset>
+    ${campoHora()}
     <p class="error" role="alert"></p><button class="principal">Apuntar</button></form>
     <p class="nota" style="margin-top:1rem">${a.propio ? "Valores que escribiste tú." : "Valores medios orientativos. La marca y la receta los cambian."}</p></div>`;
   const g = $("#g");
@@ -564,7 +759,7 @@ function cantidad(a, comida) {
     ev.preventDefault();
     const b = $(".principal", hoja); b.disabled = true;
     try {
-      await api("entradas", "POST", { dia, comida: new FormData(ev.target).get("comida"), alimento_id: a.id, gramos: Number(g.value) });
+      await api("entradas", "POST", { dia, comida: new FormData(ev.target).get("comida"), alimento_id: a.id, gramos: Number(g.value), hora: new FormData(ev.target).get("hora") || null });
       hoja.close(); pantalla = "hoy"; cargar();
     } catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
   };

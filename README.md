@@ -31,6 +31,7 @@ responde en el propio ordenador.
 - [x] Perfil y objetivo diario
 - [x] Diario de comidas, con catálogo y alimentos propios
 - [x] Mascota, niveles y misiones
+- [x] Peso, agua, ejercicio y pantalla de progreso
 - [ ] Escáner con la cámara (IA) y código de barras
 - [ ] Recetas según lo que queda del día
 - [ ] Contraseña, HTTPS e instalación en los móviles

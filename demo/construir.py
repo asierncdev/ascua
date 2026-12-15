@@ -23,7 +23,7 @@ def constantes():
     foods = [dict(zip(CAMPOS, f), id=i, propio=0) for i, f in enumerate(FOODS, 1)]
     return dict(foods=sorted(foods, key=lambda f: f["nombre"]), actividad=nutrition.ACTIVIDAD,
                 ajuste=nutrition.AJUSTE, proteina=nutrition.PROTEINA_POR_KG, minimo=nutrition.MINIMO,
-                constante=nutrition.CONSTANTE, misiones=game.MISIONES, etapas=game.ETAPAS)
+                constante=nutrition.CONSTANTE, ejercicios=nutrition.EJERCICIOS, misiones=game.MISIONES, etapas=game.ETAPAS)
 
 
 CABECERA = """<!DOCTYPE html>
@@ -36,6 +36,7 @@ CABECERA = """<!DOCTYPE html>
 TIRA = """
 .tira{max-width:34rem;margin:0 auto;padding:1rem 1rem 8rem}
 .tira p{font-size:.875rem;color:var(--suave);margin-bottom:.75rem}
+.tira.toca p{color:var(--tinta);font-weight:650;background:#FFE3A8;padding:.75rem 1rem}
 .tira div{display:flex;flex-wrap:wrap;gap:.5rem}
 main{padding-bottom:1rem}
 """
@@ -45,7 +46,8 @@ CUERPO = """</style></head><body>
 <div><button class="secundario" id="evoluciona">Ver la siguiente etapa</button><button class="secundario" id="cero">Empezar de cero</button></div></aside>
 <nav id="barra" hidden>
   <button data-ir="hoy">Cocina</button>
-  <button class="apuntar" data-apuntar>Apuntar comida</button>
+  <button data-ir="progreso">Progreso</button>
+  <button class="apuntar" data-apuntar>Apuntar</button>
   <button data-ir="perfil">Perfil</button>
 </nav>
 <dialog id="hoja"></dialog>
@@ -81,13 +83,27 @@ TIRA_MOVIL = """<aside class="tira"><p>Tus datos se guardan solo en este móvil.
 <div><button class="secundario" id="copiar">Guardar copia</button><button class="secundario" id="recuperar">Recuperar copia</button></div>
 <input type="file" id="archivo" accept=".json,application/json" hidden>"""
 FINAL_MOVIL = """
+// Recordatorio de copia: a los 7 días de la última, o del primer uso.
+const anotar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const leerNota = k => { try { return localStorage.getItem(k); } catch { return null; } };
+let recordado = false;
+globalThis.ASCUA_TRAS_PINTAR = () => {
+  if (motor.vacia()) return;
+  if (!leerNota("ascua-copia") && !leerNota("ascua-desde")) anotar("ascua-desde", hoy());
+  const copia = leerNota("ascua-copia"), dias = Math.round((new Date(hoy()) - new Date(copia || leerNota("ascua-desde") || hoy())) / 864e5), toca = dias >= 7;
+  $(".tira").classList.toggle("toca", toca);
+  $(".tira p").textContent = toca ? `Llevas ${dias} días sin guardar una copia. Tus datos están solo en este móvil.`
+    : `Tus datos se guardan solo en este móvil. ${copia ? `Última copia: ${corto(copia, { day: "numeric", month: "long" })}.` : "Haz una copia de vez en cuando: si borras la app o los datos del navegador, se pierden."}`;
+  if (toca && !recordado) { recordado = true; avisar("Toca guardar una copia: el botón está al final de la pantalla"); }
+};
 $("#copiar").onclick = async () => {
   if (motor.vacia()) return avisar("Todavía no hay datos que copiar");
+  const hecha = () => { anotar("ascua-copia", hoy()); avisar("Copia guardada"); ASCUA_TRAS_PINTAR(); };
   const f = new File([motor.copia()], `ascua-${hoy()}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [f] })) {
-    try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.share({ files: [f] }); return hecha(); } catch (e) { if (e.name === "AbortError") return; }
   }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); hecha();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 let pendiente = null;

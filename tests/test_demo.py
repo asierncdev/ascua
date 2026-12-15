@@ -17,6 +17,13 @@ from construir import constantes  # noqa: E402
 from app.main import app  # noqa: E402
 
 
+def sin_id(x):
+    """Los id se numeran distinto en cada versión; todo lo demás debe coincidir."""
+    if isinstance(x, dict):
+        return {k: sin_id(v) for k, v in x.items() if k != "id"}
+    return [sin_id(v) for v in x] if isinstance(x, list) else x
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="necesita Node")
 def test_demo_igual_que_servidor(tmp_path, monkeypatch):
     hoy, ayer = date.today(), date.today() - timedelta(days=1)
@@ -28,6 +35,11 @@ def test_demo_igual_que_servidor(tmp_path, monkeypatch):
     pasos += [("POST", "entradas", dict(dia=str(d), comida=c, alimento_id=i, gramos=g)) for d, c, i, g in comidas]
     for p in perfiles:
         pasos += [("PUT", f"perfil?hoy={hoy}", p)] + [("GET", f"estado?dia={d}&hoy={hoy}", None) for d in (hoy, ayer)]
+    pasos += [("PUT", f"peso?hoy={hoy}", dict(dia=str(d), peso=p)) for d, p in ((ayer, 70.5), (hoy, 69.2))]
+    pasos += [("PUT", "agua", dict(dia=str(hoy), ml=750)), ("DELETE", f"peso/{hoy}?hoy={hoy}", None)]
+    pasos += [("POST", "ejercicios", dict(dia=str(d), tipo=t, minutos=m, hora="18:30"))
+              for d, t, m in ((ayer, "caminar", 47), (hoy, "bici", 33), (hoy, "pesas", 50))]
+    pasos += [("GET", f"progreso?hasta={hoy}&dias=30", None), ("GET", f"estado?dia={hoy}&hoy={hoy}", None)]
     pasos += [("GET", "alimentos?q=pan", None), ("DELETE", "entradas/2", None), ("GET", f"estado?dia={ayer}&hoy={hoy}", None)]
 
     monkeypatch.setenv("ASCUA_DB", str(tmp_path / "t.db"))
@@ -44,4 +56,12 @@ const {C,pasos}=JSON.parse(require('fs').readFileSync(0,'utf8'));
                          capture_output=True, text=True, encoding="utf-8")
     assert sal.returncode == 0, sal.stderr
     for paso, a, b in zip(pasos, esperado, json.loads(sal.stdout), strict=True):
-        assert a == b, paso
+        assert sin_id(a) == sin_id(b), paso
+
+
+def test_interfaz_conoce_todos_los_ejercicios():
+    from app.nutrition import EJERCICIOS
+    js = (RAIZ / "static/app.js").read_text("utf-8")
+    linea = next(x for x in js.splitlines() if x.startswith("const EJERCICIOS"))
+    for clave, (nombre, _) in EJERCICIOS.items():
+        assert f'{clave}: "{nombre}"' in linea

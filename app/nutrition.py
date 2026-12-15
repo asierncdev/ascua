@@ -8,6 +8,15 @@ MINIMO = {"hombre": 1500, "mujer": 1200, "otro": 1350}
 CONSTANTE = {"hombre": 5, "mujer": -161, "otro": -78}  # «otro»: punto medio
 
 
+# Gasto por kg y hora (MET, valores habituales del Compendium of Physical Activities).
+EJERCICIOS = {
+    "caminar": ("Caminar", 3.5), "correr": ("Correr", 9.8), "bici": ("Bicicleta", 7.5),
+    "pesas": ("Pesas", 3.5), "natacion": ("Natación", 5.8), "futbol": ("Fútbol", 7.0),
+    "baloncesto": ("Baloncesto", 6.5), "eliptica": ("Elíptica", 5.0), "baile": ("Baile", 5.0),
+    "yoga": ("Yoga", 2.5), "otro": ("Otro", 4.0),
+}
+
+
 def redondear(x, d=0):
     """Los «,5» siempre hacia arriba (round() de Python los lleva al par más cercano)."""
     v = floor(x * 10**d + 0.5)
@@ -49,3 +58,7 @@ def objetivo_diario(p: dict) -> dict:
     hidratos = (kcal - prot * 4 - grasa * 9) / 4
     return {"kcal": kcal, "proteina": redondear(prot), "hidratos": redondear(max(hidratos, 0)),
             "grasa": redondear(grasa), "gasto": redondear(gasto), "aviso": aviso}
+
+
+def gasto_ejercicio(tipo, minutos, peso):
+    return redondear(EJERCICIOS[tipo][1] * peso * minutos / 60)

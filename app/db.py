@@ -1,6 +1,7 @@
 import os
 import sqlite3
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 
 from .foods import FOODS
@@ -24,6 +25,11 @@ CREATE INDEX IF NOT EXISTS entradas_dia ON entradas(dia);
 CREATE TABLE IF NOT EXISTS objetivos (
   dia TEXT PRIMARY KEY, kcal INTEGER NOT NULL, proteina INTEGER NOT NULL,
   hidratos INTEGER NOT NULL, grasa INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS pesos (dia TEXT PRIMARY KEY, peso REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS agua (dia TEXT PRIMARY KEY, ml INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS ejercicios (
+  id INTEGER PRIMARY KEY, dia TEXT NOT NULL, hora TEXT, tipo TEXT NOT NULL,
+  minutos INTEGER NOT NULL, kcal INTEGER NOT NULL);
 """
 
 
@@ -46,6 +52,11 @@ def iniciar():
     ruta().parent.mkdir(parents=True, exist_ok=True)
     with conexion() as con:
         con.executescript(ESQUEMA)
+        # Bases de datos creadas antes de que se guardaran la hora y el peso.
+        if "hora" not in {f["name"] for f in con.execute("PRAGMA table_info(entradas)")}:
+            con.execute("ALTER TABLE entradas ADD COLUMN hora TEXT")
+        con.execute("INSERT INTO pesos SELECT ?, peso FROM perfil WHERE NOT EXISTS (SELECT 1 FROM pesos)",
+                    (date.today().isoformat(),))
         con.executemany(
             "INSERT OR IGNORE INTO alimentos(nombre,grupo,kcal,proteina,hidratos,grasa,racion_g,racion)"
             " VALUES (?,?,?,?,?,?,?,?)", FOODS)

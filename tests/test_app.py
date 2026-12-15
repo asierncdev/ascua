@@ -119,3 +119,53 @@ def test_niveles():
     assert game.estado(100)["nivel"] == 2
     assert game.estado(300)["nombre_etapa"] == "Ascua"
     assert game.estado(50 * 15 * 14)["proxima_etapa"] is None
+
+
+def test_peso_actualiza_perfil_y_conserva_historial(c):
+    perfil(c)
+    p = {"hoy": HOY}
+    ayer = HOY - timedelta(days=1)
+    antes = estado(c)["objetivo"]
+    c.put("/api/peso", params=p, json=dict(dia=str(ayer), peso=90))  # un peso antiguo no manda
+    assert estado(c)["perfil"]["peso"] == 80 and estado(c)["objetivo"] == antes
+    c.put("/api/peso", params=p, json=dict(dia=str(HOY), peso=78.5))
+    assert estado(c)["perfil"]["peso"] == 78.5 and estado(c)["objetivo"] != antes
+    assert c.delete(f"/api/peso/{HOY}", params=p).status_code == 204
+    assert estado(c)["perfil"]["peso"] == 90
+    assert c.delete(f"/api/peso/{ayer}", params=p).status_code == 409
+
+
+def test_agua_ejercicio_y_hora(c):
+    perfil(c)
+    objetivo = estado(c)["objetivo"]
+    c.put("/api/agua", json=dict(dia=str(HOY), ml=500))
+    r = c.post("/api/ejercicios", json=dict(dia=str(HOY), tipo="correr", minutos=30, hora="19:05"))
+    assert r.json()["kcal"] == 392  # 9,8 x 80 kg x 0,5 h
+    a = c.get("/api/alimentos", params={"q": "huevo"}).json()[0]
+    malo = dict(dia=str(HOY), comida="cena", alimento_id=a["id"], gramos=50, hora="25:00")
+    assert c.post("/api/entradas", json=malo).status_code == 422
+    c.post("/api/entradas", json=malo | {"hora": "21:30"})
+    e = estado(c)
+    assert (e["agua"], e["entradas"][0]["hora"], len(e["ejercicios"])) == (500, "21:30", 1)
+    assert e["objetivo"] == objetivo  # el ejercicio no cambia lo que toca comer
+    p = c.get("/api/progreso", params={"hasta": HOY, "dias": 7}).json()
+    assert len(p["dias"]) == 7 and p["dias"][0]["kcal"] is None
+    assert (p["dias"][-1]["agua"], p["dias"][-1]["minutos"]) == (500, 30)
+
+
+def test_migra_base_anterior(tmp_path, monkeypatch):
+    import sqlite3
+    ruta = tmp_path / "v1.db"
+    con = sqlite3.connect(ruta)
+    con.executescript("""
+      CREATE TABLE perfil (id INTEGER PRIMARY KEY, genero TEXT, edad INTEGER, altura REAL, peso REAL, actividad TEXT, objetivo TEXT);
+      INSERT INTO perfil VALUES (1,'hombre',30,180,80,'moderado','mantener');
+      CREATE TABLE entradas (id INTEGER PRIMARY KEY, dia TEXT, comida TEXT, nombre TEXT, grupo TEXT, gramos REAL, kcal REAL, proteina REAL, hidratos REAL, grasa REAL);
+      INSERT INTO entradas VALUES (1,'2026-01-01','cena','Huevo','proteina',55,78.7,6.9,0.4,5.2);""")
+    con.commit()
+    con.close()
+    monkeypatch.setenv("ASCUA_DB", str(ruta))
+    for _ in range(2):
+        with TestClient(app) as cliente:
+            assert estado(cliente, date(2026, 1, 1))["entradas"][0]["hora"] is None
+            assert len(cliente.get("/api/progreso", params={"hasta": HOY}).json()["pesos"]) == 1

@@ -6,8 +6,11 @@ const n = (x, d = 0) => Number(x).toLocaleString("es-ES", { maximumFractionDigit
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hoy = () => iso(new Date());
 const COMIDAS = { desayuno: "Desayuno", comida: "Comida", cena: "Cena", picoteo: "Picoteo" };
+const EJERCICIOS = { caminar: "Caminar", correr: "Correr", bici: "Bicicleta", pesas: "Pesas", natacion: "Natación", futbol: "Fútbol", baloncesto: "Baloncesto", eliptica: "Elíptica", baile: "Baile", yoga: "Yoga", otro: "Otro" };
+const ahora = () => new Date().toTimeString().slice(0, 5);
+const corto = (d, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(d + "T12:00").toLocaleDateString("es-ES", o);
 const vista = $("#vista"), hoja = $("#hoja"), barra = $("#barra");
-let dia = hoy(), ultimoHoy = dia, pantalla = "hoy", datos = null, parar = () => {}, turno = 0;
+let dia = hoy(), ultimoHoy = dia, pantalla = "hoy", rango = 7, datos = null, parar = () => {}, turno = 0;
 
 async function api(ruta, metodo = "GET", cuerpo) {
   if (globalThis.ASCUA_API) return globalThis.ASCUA_API(ruta, metodo, cuerpo); // demo sin servidor
@@ -59,8 +62,9 @@ function pintar() {
   parar(); parar = () => {};
   const nuevo = !datos.perfil;
   barra.hidden = nuevo;
-  if (nuevo || pantalla === "perfil") pintarPerfil(nuevo); else pintarHoy();
+  if (nuevo || pantalla === "perfil") pintarPerfil(nuevo); else if (pantalla === "progreso") pintarProgreso(); else pintarHoy();
   barra.querySelectorAll("[data-ir]").forEach(b => b.dataset.ir === pantalla ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  globalThis.ASCUA_TRAS_PINTAR?.();
 }
 
 function pintarHoy() {
@@ -86,14 +90,23 @@ function pintarHoy() {
   <section><h2>Comidas</h2>${Object.entries(COMIDAS).map(([k, l]) => {
     const es = entradas.filter(e => e.comida === k);
     return `<div class="toma"><header><h3>${l}</h3>${es.length ? `<small>${n(es.reduce((s, e) => s + e.kcal, 0))} kcal</small>` : ""}<button class="mas" data-apuntar="${k}" aria-label="Apuntar en ${l.toLowerCase()}">+</button></header>
-    <ul>${es.map(e => `<li><span>${esc(e.nombre)} <small>${n(e.gramos)} g</small></span><span>${n(e.kcal)}</span><button class="quitar" data-quitar="${e.id}" aria-label="Quitar ${esc(e.nombre)}">×</button></li>`).join("")}</ul></div>`;
+    <ul>${es.map(e => `<li><span>${esc(e.nombre)} <small>${n(e.gramos)} g${e.hora ? `, ${esc(e.hora)}` : ""}</small></span><span>${n(e.kcal)}</span><button class="quitar" data-quitar="${e.id}" aria-label="Quitar ${esc(e.nombre)}">×</button></li>`).join("")}</ul></div>`;
   }).join("")}</section>
+  <section><h2>Agua</h2><div class="agua"><p><b>${n(datos.agua)} ml</b></p>
+    <button class="mas" data-agua="-250" aria-label="Quitar 250 ml" ${datos.agua ? "" : "disabled"}>-</button><button class="secundario" data-agua="250">+ 1 vaso (250 ml)</button></div></section>
+  <section><h2>Ejercicio</h2><div class="toma"><ul>${datos.ejercicios.map(e => `<li><span>${esc(EJERCICIOS[e.tipo] || e.tipo)} <small>${n(e.minutos)} min${e.hora ? `, ${esc(e.hora)}` : ""}</small></span><span>${n(e.kcal)} kcal</span><button class="quitar" data-quitar-ejercicio="${e.id}" aria-label="Quitar ${esc(EJERCICIOS[e.tipo] || e.tipo)}">×</button></li>`).join("")}</ul>
+    <button class="secundario" id="ejercicio">Apuntar ejercicio</button>
+    ${datos.ejercicios.length ? `<p class="nota" style="margin-top:.5rem">Gasto aproximado. No cambia tu objetivo, porque tu nivel de actividad ya lo tiene en cuenta.</p>` : ""}</div></section>
   <section><h2>Misiones del día</h2><ul>${misiones.map(m => `<li class="tarea ${m.hecha ? "hecha" : ""}"><span class="casilla" role="img" aria-label="${m.hecha ? "Conseguida" : "Pendiente"}"></span>
     <div><b>${esc(m.nombre)}</b><br><small>${esc(m.texto)}${m.progreso && !m.hecha ? ` (${n(m.progreso[0])} de ${n(m.progreso[1])}${m.clave === "proteina" ? " g" : ""})` : ""}${m.clave === "rango" && esHoy ? ". Se valora al terminar el día" : ""}</small></div><span class="xp">+${m.xp}</span></li>`).join("")}</ul></section>`;
   parar = dibujar($(".horno"), j.etapa, !entradas.length);
   const mover = x => { const d = new Date(dia + "T12:00"); d.setDate(d.getDate() + x); dia = iso(d); cargar(); };
   $("#antes").onclick = () => mover(-1);
   $("#despues").onclick = () => mover(1);
+  const accion = f => async ev => { ev.currentTarget.disabled = true; try { await f(); } catch (e) { avisar(e.message); } cargar(); };
+  vista.querySelectorAll("[data-agua]").forEach(b => b.onclick = accion(() => api("agua", "PUT", { dia, ml: Math.min(10000, Math.max(0, datos.agua + Number(b.dataset.agua))) })));
+  vista.querySelectorAll("[data-quitar-ejercicio]").forEach(b => b.onclick = accion(() => api("ejercicios/" + b.dataset.quitarEjercicio, "DELETE")));
+  $("#ejercicio").onclick = apuntarEjercicio;
   vista.querySelectorAll("[data-quitar]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("entradas/" + b.dataset.quitar, "DELETE"); } catch (e) { avisar(e.message); }
@@ -139,6 +152,112 @@ function pintarPerfil(nuevo) {
   };
 }
 
+/* ---- Progreso ---- */
+const media = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+
+// Barras por día. Al tocar una, se lee su valor debajo del título.
+function barras(caja, dias, clave, leer, conMeta) {
+  const w = caja.clientWidth, h = 150, base = h - 20, hueco = w / dias.length, ancho = Math.min(24, Math.max(3, hueco - (dias.length > 10 ? 2 : 8)));
+  const max = Math.max(1, ...dias.map(d => d[clave] || 0), ...(conMeta ? dias.map(d => d.objetivo || 0) : [])) * 1.05;
+  const x = i => hueco * (i + .5), y = v => base - v / max * (base - 4), cada = dias.length > 10 ? 7 : 1;
+  caja.innerHTML = `<p class="lectura" aria-live="polite"></p><svg width="${w}" height="${h}" aria-hidden="true">
+    <path d="M0 ${base + .5}H${w}" stroke="#B9C6E6"/>
+    ${dias.map((d, i) => { const v = d[clave] || 0, t = y(v), r = Math.min(4, ancho / 2, base - t);
+      return v ? `<path class="barra" data-i="${i}" d="M${x(i) - ancho / 2} ${base}V${t + r}q0 ${-r} ${r} ${-r}h${ancho - 2 * r}q${r} 0 ${r} ${r}V${base}z"/>` : ""; }).join("")}
+    ${conMeta ? dias.map((d, i) => d.objetivo ? `<path class="meta" d="M${x(i) - hueco / 2} ${y(d.objetivo)}h${hueco}"/>` : "").join("") : ""}
+    ${dias.map((d, i) => (dias.length - 1 - i) % cada ? "" : `<text x="${Math.min(w - 12, Math.max(12, x(i)))}" y="${h - 3}">${cada === 1 ? corto(d.dia, { weekday: "short" }) : corto(d.dia, { day: "numeric", month: "numeric" })}</text>`).join("")}
+    ${dias.map((d, i) => `<rect data-i="${i}" x="${hueco * i}" width="${hueco}" height="${h}" fill="transparent"/>`).join("")}</svg>`;
+  const ver = i => {
+    $(".lectura", caja).textContent = `${corto(dias[i].dia)}: ${leer(dias[i])}`;
+    caja.querySelectorAll(".barra").forEach(b => b.classList.toggle("elegida", Number(b.dataset.i) === i));
+  };
+  const tocar = e => { const r = e.target.closest("rect"); if (r) ver(Number(r.dataset.i)); };
+  caja.onpointermove = tocar; caja.onpointerdown = tocar;
+  ver(dias.length - 1);
+}
+
+function lineaPeso(caja, pesos) {
+  const w = caja.clientWidth, h = 160, t = p => new Date(p.dia + "T12:00").getTime();
+  const vs = pesos.map(p => p.peso), min = Math.min(...vs) - 1, max = Math.max(...vs) + 1, t0 = t(pesos[0]), t1 = t(pesos.at(-1));
+  const x = p => 10 + (t1 === t0 ? .5 : (t(p) - t0) / (t1 - t0)) * (w - 20), y = v => 8 + (max - v) / (max - min) * (h - 36);
+  caja.innerHTML = `<p class="lectura" aria-live="polite"></p><svg width="${w}" height="${h}" aria-hidden="true">
+    <path d="M0 ${h - 19.5}H${w}" stroke="#B9C6E6"/>
+    <path class="linea" d="${pesos.map((p, i) => `${i ? "L" : "M"}${x(p)} ${y(p.peso)}`).join("")}"/>
+    ${pesos.map((p, i) => `<circle data-i="${i}" cx="${x(p)}" cy="${y(p.peso)}" r="${pesos.length > 40 ? 2.5 : 4}"/>`).join("")}
+    <text class="izq" x="0" y="${h - 3}">${corto(pesos[0].dia, { day: "numeric", month: "short" })}</text>${pesos.length > 1 ? `<text class="der" x="${w}" y="${h - 3}">${corto(pesos.at(-1).dia, { day: "numeric", month: "short" })}</text>` : ""}</svg>`;
+  const ver = i => {
+    $(".lectura", caja).textContent = `${corto(pesos[i].dia)}: ${n(pesos[i].peso, 1)} kg`;
+    caja.querySelectorAll("circle").forEach((c, k) => c.classList.toggle("elegida", k === i));
+  };
+  caja.onpointermove = caja.onpointerdown = e => {
+    const px = e.clientX - caja.getBoundingClientRect().left;
+    ver(pesos.reduce((m, p, i) => Math.abs(x(p) - px) < Math.abs(x(pesos[m]) - px) ? i : m, 0));
+  };
+  ver(pesos.length - 1);
+}
+
+async function pintarProgreso() {
+  const mio = turno;
+  let p;
+  try { p = await api(`progreso?hasta=${hoy()}&dias=${rango}`); } catch (e) { return avisar(e.message); }
+  if (mio !== turno || pantalla !== "progreso") return;
+  const { dias, pesos } = p, cerrados = dias.filter(d => d.kcal !== null && d.dia < hoy()), conAgua = dias.filter(d => d.agua);
+  const dato = (v, l) => `<div><b>${v}</b><span class="nota">${l}</span></div>`, kcal = media(cerrados.map(d => d.kcal)), prot = media(cerrados.map(d => d.proteina)), agua = media(conAgua.map(d => d.agua));
+  const cambio = pesos.length > 1 ? pesos.at(-1).peso - pesos[0].peso : 0;
+  vista.innerHTML = `<section><h2>Progreso</h2>${opciones("rango", { 7: "7 días", 30: "30 días" }, String(rango))}
+    <div class="datos">${dato(kcal === null ? "Sin datos" : n(kcal) + " kcal", "de media al día")}${dato(prot === null ? "Sin datos" : n(prot) + " g", "de proteína al día")}${dato(agua === null ? "Sin datos" : n(agua) + " ml", "de agua al día")}${dato(n(dias.reduce((s, d) => s + d.minutos, 0)) + " min", "de ejercicio en total")}</div>
+    <p class="nota">Las medias cuentan solo los días apuntados. Hoy no entra en las de comida hasta que termine.</p></section>
+  <section><h2>Peso</h2><div id="g-peso" class="grafica"></div>
+    ${pesos.length > 1 ? `<p class="nota">${cambio ? `${cambio > 0 ? "+" : "−"}${n(Math.abs(cambio), 1)} kg` : "Sin cambios"} desde el ${corto(pesos[0].dia, { day: "numeric", month: "long" })}. Es normal que varíe uno o dos kilos de un día a otro.</p>` : `<p class="nota">Apunta tu peso de vez en cuando y aquí verás cómo cambia.</p>`}
+    <button class="secundario" id="peso">Apuntar peso</button></section>
+  <section><h2>Calorías</h2><div id="g-kcal" class="grafica"></div><p class="nota">La línea discontinua es tu objetivo de cada día.</p></section>
+  <section><h2>Agua</h2><div id="g-agua" class="grafica"></div></section>
+  <section><h2>Ejercicio</h2><div id="g-ejercicio" class="grafica"></div></section>
+  <section><details><summary>Ver los datos en una tabla</summary><div class="tabla"><table><thead><tr><th>Día</th><th>kcal</th><th>Objetivo</th><th>Agua (ml)</th><th>Ejerc. (min)</th></tr></thead><tbody>${[...dias].reverse().map(d =>
+    `<tr><td>${corto(d.dia, { day: "numeric", month: "short" })}</td><td>${d.kcal === null ? "" : n(d.kcal)}</td><td>${d.objetivo ? n(d.objetivo) : ""}</td><td>${d.agua ? n(d.agua) : ""}</td><td>${d.minutos || ""}</td></tr>`).join("")}</tbody></table></div></details>
+    <details><summary>Ver o borrar pesos</summary><div class="toma"><ul>${[...pesos].reverse().map(x => `<li><span>${corto(x.dia, { day: "numeric", month: "long", year: "numeric" })}</span><span>${n(x.peso, 1)} kg</span><button class="quitar" data-quitar-peso="${esc(x.dia)}" aria-label="Quitar el peso del ${corto(x.dia)}" ${pesos.length < 2 ? "disabled" : ""}>×</button></li>`).join("")}</ul></div></details></section>`;
+  const graficas = () => {
+    if (!$("#g-peso")) return;
+    lineaPeso($("#g-peso"), pesos);
+    barras($("#g-kcal"), dias, "kcal", d => d.kcal === null ? "sin apuntar" : `${n(d.kcal)} kcal${d.objetivo ? ` de ${n(d.objetivo)}` : ""}`, true);
+    barras($("#g-agua"), dias, "agua", d => `${n(d.agua)} ml`);
+    barras($("#g-ejercicio"), dias, "minutos", d => `${n(d.minutos)} min`);
+  };
+  graficas(); addEventListener("resize", graficas); parar = () => removeEventListener("resize", graficas);
+  vista.querySelectorAll("[name=rango]").forEach(r => r.onchange = () => { rango = Number(r.value); pintar(); });
+  $("#peso").onclick = apuntarPeso;
+  vista.querySelectorAll("[data-quitar-peso]").forEach(b => b.onclick = async () => {
+    try { await api(`peso/${b.dataset.quitarPeso}?hoy=${hoy()}`, "DELETE"); } catch (e) { avisar(e.message); }
+    cargar();
+  });
+}
+
+function formulario(titulo, cuerpo, boton, enviar) {
+  hoja.innerHTML = `<div class="hoja">${cabeza(titulo)}<form>${cuerpo}<p class="error" role="alert"></p><button class="principal">${boton}</button></form></div>`;
+  $("form", hoja).onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $(".principal", hoja); b.disabled = true;
+    try { await enviar(Object.fromEntries(new FormData(ev.target))); hoja.close(); cargar(); }
+    catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
+  };
+  if (!hoja.open) hoja.showModal();
+  hoja.scrollTop = 0;
+}
+
+function apuntarPeso() {
+  formulario("Apuntar peso", `<label for="kg">Peso (kg)</label><input id="kg" name="peso" type="number" inputmode="decimal" min="30" max="300" step="0.1" required value="${datos.perfil.peso}">
+    <label for="cuando">Día</label><input id="cuando" name="dia" type="date" max="${hoy()}" required value="${hoy()}">
+    <p class="nota" style="margin-top:1rem">Si es tu peso más reciente, también actualiza tu perfil y tu objetivo desde hoy.</p>`, "Guardar peso",
+    f => api("peso?hoy=" + hoy(), "PUT", { dia: f.dia, peso: Number(f.peso) }));
+}
+
+const campoHora = () => `<label for="hora">Hora (opcional)</label><input id="hora" name="hora" type="time" value="${dia === hoy() ? ahora() : ""}">`;
+function apuntarEjercicio() {
+  formulario("Apuntar ejercicio", `<label for="tipo">Actividad</label><select id="tipo" name="tipo">${Object.entries(EJERCICIOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+    <div class="campos"><div><label for="minutos">Minutos</label><input id="minutos" name="minutos" type="number" inputmode="numeric" min="1" max="600" required value="30"></div><div>${campoHora()}</div></div>`, "Apuntar",
+    f => api("ejercicios", "POST", { dia, tipo: f.tipo, minutos: Number(f.minutos), hora: f.hora || null }));
+}
+
 /* ---- Apuntar ---- */
 const cabeza = t => `<div class="cabeza"><h2>${t}</h2><button type="button" class="secundario" data-cerrar>Cerrar</button></div>`;
 function comidaPorHora() { const h = new Date().getHours(); return h < 12 ? "desayuno" : h < 17 ? "comida" : h < 20 ? "picoteo" : "cena"; }
@@ -172,6 +291,7 @@ function cantidad(a, comida) {
     <div class="fichas">${[.5, 1, 1.5, 2].map(x => `<button type="button" class="secundario" data-g="${Math.round(r * x)}">${x === 1 ? esc(a.racion) : "× " + n(x, 1)}</button>`).join("")}</div>
     <p class="valor"></p><p class="nota" id="m"></p>
     <fieldset><legend>¿Cuándo?</legend>${opciones("comida", COMIDAS, comida || comidaPorHora())}</fieldset>
+    ${campoHora()}
     <p class="error" role="alert"></p><button class="principal">Apuntar</button></form>
     <p class="nota" style="margin-top:1rem">${a.propio ? "Valores que escribiste tú." : "Valores medios orientativos. La marca y la receta los cambian."}</p></div>`;
   const g = $("#g");
@@ -186,7 +306,7 @@ function cantidad(a, comida) {
     ev.preventDefault();
     const b = $(".principal", hoja); b.disabled = true;
     try {
-      await api("entradas", "POST", { dia, comida: new FormData(ev.target).get("comida"), alimento_id: a.id, gramos: Number(g.value) });
+      await api("entradas", "POST", { dia, comida: new FormData(ev.target).get("comida"), alimento_id: a.id, gramos: Number(g.value), hora: new FormData(ev.target).get("hora") || null });
       hoja.close(); pantalla = "hoy"; cargar();
     } catch (e) { $(".error", hoja).textContent = e.message; b.disabled = false; }
   };

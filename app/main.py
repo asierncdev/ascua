@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 from . import db, game, nutrition
 
 MACROS = ("kcal", "proteina", "hidratos", "grasa")
+HORA = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
 @asynccontextmanager
@@ -51,6 +52,24 @@ class Entrada(BaseModel):
     comida: Literal["desayuno", "comida", "cena", "picoteo"]
     alimento_id: int
     gramos: float = Field(gt=0, le=3000)
+    hora: str | None = Field(default=None, pattern=HORA)
+
+
+class Peso(BaseModel):
+    dia: date
+    peso: float = Field(ge=30, le=300)
+
+
+class Agua(BaseModel):
+    dia: date
+    ml: int = Field(ge=0, le=10000)
+
+
+class Ejercicio(BaseModel):
+    dia: date
+    tipo: Literal[tuple(nutrition.EJERCICIOS)]
+    minutos: int = Field(ge=1, le=600)
+    hora: str | None = Field(default=None, pattern=HORA)
 
 
 def sin_tildes(s):
@@ -85,6 +104,9 @@ def estado(dia: date, hoy: date):
         por_dia = {}
         for f in con.execute("SELECT * FROM entradas ORDER BY id"):
             por_dia.setdefault(f["dia"], []).append(dict(f))
+        agua = con.execute("SELECT ml FROM agua WHERE dia=?", (dia.isoformat(),)).fetchone()
+        ejercicios = [dict(f) for f in con.execute(
+            "SELECT * FROM ejercicios WHERE dia=? ORDER BY id", (dia.isoformat(),))]
 
     xp = 0
     for d, entradas in por_dia.items():
@@ -101,6 +123,7 @@ def estado(dia: date, hoy: date):
         "misiones": game.misiones_del_dia(entradas, objetivo, dia < hoy),
         "juego": game.estado(xp),
         "dias": len(por_dia),
+        "agua": agua["ml"] if agua else 0, "ejercicios": ejercicios,
     }
 
 
@@ -109,6 +132,9 @@ def guardar_perfil(p: Perfil, hoy: date):
     comprobar_dia(hoy)
     with db.conexion() as con:
         d = p.model_dump()
+        antes = leer_perfil(con)
+        if not antes or antes["peso"] != d["peso"]:
+            con.execute("INSERT OR REPLACE INTO pesos VALUES (?,?)", (hoy.isoformat(), d["peso"]))
         con.execute("INSERT OR REPLACE INTO perfil VALUES "
                     "(1,:genero,:edad,:altura,:peso,:actividad,:objetivo)", d)
         obj = nutrition.objetivo_diario(d)
@@ -158,9 +184,9 @@ def apuntar(e: Entrada):
         fijar_objetivo(con, e.dia, nutrition.objetivo_diario(perfil))
         valores = [nutrition.redondear(a[m] * e.gramos / 100, 1) for m in MACROS]
         cur = con.execute(
-            "INSERT INTO entradas(dia,comida,nombre,grupo,gramos,kcal,proteina,hidratos,grasa)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (e.dia.isoformat(), e.comida, a["nombre"], a["grupo"], e.gramos, *valores))
+            "INSERT INTO entradas(dia,comida,nombre,grupo,gramos,kcal,proteina,hidratos,grasa,hora)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (e.dia.isoformat(), e.comida, a["nombre"], a["grupo"], e.gramos, *valores, e.hora))
         return {"id": cur.lastrowid}
 
 
@@ -169,6 +195,88 @@ def borrar(entrada_id: int):
     with db.conexion() as con:
         if not con.execute("DELETE FROM entradas WHERE id=?", (entrada_id,)).rowcount:
             raise HTTPException(404, "Esa entrada ya no existe")
+
+
+
+def aplicar_ultimo_peso(con, hoy):
+    """El perfil usa siempre el peso más reciente, y el objetivo cambia desde hoy."""
+    peso = con.execute("SELECT peso FROM pesos ORDER BY dia DESC LIMIT 1").fetchone()["peso"]
+    perfil = leer_perfil(con)
+    if perfil["peso"] != peso:
+        con.execute("UPDATE perfil SET peso=?", (peso,))
+        fijar_objetivo(con, hoy, nutrition.objetivo_diario(perfil | {"peso": peso}), sobrescribir=True)
+
+
+def exigir_perfil(con):
+    perfil = leer_perfil(con)
+    if not perfil:
+        raise HTTPException(409, "Completa antes tu perfil")
+    return perfil
+
+
+@app.put("/api/peso")
+def guardar_peso(p: Peso, hoy: date):
+    comprobar_dia(p.dia)
+    with db.conexion() as con:
+        exigir_perfil(con)
+        con.execute("INSERT OR REPLACE INTO pesos VALUES (?,?)", (p.dia.isoformat(), p.peso))
+        aplicar_ultimo_peso(con, hoy)
+    return p
+
+
+@app.delete("/api/peso/{dia}", status_code=204)
+def borrar_peso(dia: date, hoy: date):
+    with db.conexion() as con:
+        if con.execute("SELECT COUNT(*) FROM pesos").fetchone()[0] < 2:
+            raise HTTPException(409, "Tiene que quedar al menos un peso")
+        con.execute("DELETE FROM pesos WHERE dia=?", (dia.isoformat(),))
+        aplicar_ultimo_peso(con, hoy)
+
+
+@app.put("/api/agua")
+def guardar_agua(a: Agua):
+    comprobar_dia(a.dia)
+    with db.conexion() as con:
+        con.execute("INSERT OR REPLACE INTO agua VALUES (?,?)", (a.dia.isoformat(), a.ml))
+    return a
+
+
+@app.post("/api/ejercicios", status_code=201)
+def apuntar_ejercicio(e: Ejercicio):
+    comprobar_dia(e.dia)
+    with db.conexion() as con:
+        kcal = nutrition.gasto_ejercicio(e.tipo, e.minutos, exigir_perfil(con)["peso"])
+        cur = con.execute("INSERT INTO ejercicios(dia,hora,tipo,minutos,kcal) VALUES (?,?,?,?,?)",
+                          (e.dia.isoformat(), e.hora, e.tipo, e.minutos, kcal))
+        return {"id": cur.lastrowid, "kcal": kcal}
+
+
+@app.delete("/api/ejercicios/{ejercicio_id}", status_code=204)
+def borrar_ejercicio(ejercicio_id: int):
+    with db.conexion() as con:
+        if not con.execute("DELETE FROM ejercicios WHERE id=?", (ejercicio_id,)).rowcount:
+            raise HTTPException(404, "Ese ejercicio ya no existe")
+
+
+@app.get("/api/progreso")
+def progreso(hasta: date, dias: int = Query(default=7, ge=1, le=366)):
+    lista = [(hasta - timedelta(days=i)).isoformat() for i in range(dias - 1, -1, -1)]
+    with db.conexion() as con:
+        entre = (lista[0], lista[-1])
+        comida = {f["dia"]: f for f in con.execute(
+            "SELECT dia, SUM(kcal) kcal, SUM(proteina) proteina FROM entradas"
+            " WHERE dia BETWEEN ? AND ? GROUP BY dia", entre)}
+        metas = {f["dia"]: f["kcal"] for f in con.execute("SELECT * FROM objetivos WHERE dia BETWEEN ? AND ?", entre)}
+        agua = {f["dia"]: f["ml"] for f in con.execute("SELECT * FROM agua WHERE dia BETWEEN ? AND ?", entre)}
+        ejercicio = {f["dia"]: f["m"] for f in con.execute(
+            "SELECT dia, SUM(minutos) m FROM ejercicios WHERE dia BETWEEN ? AND ? GROUP BY dia", entre)}
+        pesos = [dict(f) for f in con.execute("SELECT * FROM pesos ORDER BY dia")]
+    return {"pesos": pesos, "dias": [{
+        "dia": d,
+        "kcal": nutrition.redondear(comida[d]["kcal"]) if d in comida else None,
+        "proteina": nutrition.redondear(comida[d]["proteina"]) if d in comida else None,
+        "objetivo": metas.get(d), "agua": agua.get(d, 0), "minutos": ejercicio.get(d, 0),
+    } for d in lista]}
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent.parent / "static", html=True), name="web")

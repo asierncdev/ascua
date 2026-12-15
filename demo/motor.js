@@ -4,8 +4,14 @@ function crearMotor(C, leer, guardar) {
   const M = ["kcal", "proteina", "hidratos", "grasa"];
   const r1 = x => Math.round(x * 10) / 10;
   const llano = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const vacio = () => ({ perfil: null, propios: [], entradas: [], objetivos: {}, id: 1, extra: 0 });
-  let S = leer() || vacio();
+  const vacio = () => ({ perfil: null, propios: [], entradas: [], objetivos: {}, pesos: {}, agua: {}, ejercicios: [], id: 1, extra: 0 });
+  const fecha = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Completa los datos guardados por versiones anteriores, que no tenían peso, agua ni ejercicio.
+  const poner = x => {
+    S = { ...vacio(), ...x };
+    if (S.perfil && !Object.keys(S.pesos).length) S.pesos[fecha(new Date())] = S.perfil.peso;
+  };
+  let S; poner(leer());
   const alimentos = () => [...S.propios, ...C.foods];
   const falla = t => { throw new Error(t); };
 
@@ -53,7 +59,23 @@ function crearMotor(C, leer, guardar) {
     for (const d in dias) for (const m of misiones(dias[d], S.objetivos[d] || actual, d < hoy)) if (m.hecha) xp += m.xp;
     const es = dias[dia] || [], o = S.objetivos[dia] || actual;
     return { perfil: S.perfil, objetivo: Object.fromEntries(M.map(m => [m, o[m]])), gasto: actual.gasto, aviso: actual.aviso, entradas: es,
-      total: Object.fromEntries(M.map(m => [m, r1(suma(es, m))])), misiones: misiones(es, o, dia < hoy), juego: juego(xp), dias: Object.keys(dias).length };
+      total: Object.fromEntries(M.map(m => [m, r1(suma(es, m))])), misiones: misiones(es, o, dia < hoy), juego: juego(xp), dias: Object.keys(dias).length,
+      agua: S.agua[dia] || 0, ejercicios: S.ejercicios.filter(e => e.dia === dia) };
+  }
+  function aplicarPeso(hoy) {
+    const ult = Object.keys(S.pesos).sort().pop();
+    if (S.perfil.peso === S.pesos[ult]) return;
+    S.perfil = { ...S.perfil, peso: S.pesos[ult] }; S.objetivos[hoy] = objetivo(S.perfil);
+  }
+  function progreso(hasta, cuantos) {
+    const dias = [];
+    for (let i = cuantos - 1; i >= 0; i--) {
+      const x = new Date(hasta + "T12:00"); x.setDate(x.getDate() - i);
+      const dia = fecha(x), es = S.entradas.filter(e => e.dia === dia);
+      dias.push({ dia, kcal: es.length ? Math.round(suma(es, "kcal")) : null, proteina: es.length ? Math.round(suma(es, "proteina")) : null,
+        objetivo: S.objetivos[dia]?.kcal ?? null, agua: S.agua[dia] || 0, minutos: suma(S.ejercicios.filter(e => e.dia === dia), "minutos") });
+    }
+    return { pesos: Object.keys(S.pesos).sort().map(dia => ({ dia, peso: S.pesos[dia] })), dias };
   }
   async function api(ruta, metodo = "GET", b) {
     const u = new URL(ruta, "http://x/"), q = u.searchParams, via = metodo + " " + u.pathname.split("/")[1];
@@ -65,8 +87,11 @@ function crearMotor(C, leer, guardar) {
       return alimentos().filter(a => ps.every(p => llano(a.nombre).includes(p)))
         .sort((a, c) => (usos[c.nombre] || 0) - (usos[a.nombre] || 0) || clave(a) - clave(c)).slice(0, 40);
     }
+    if (via === "GET progreso") return progreso(q.get("hasta"), Number(q.get("dias") || 7));
     let res = null;
+    const ultimo = u.pathname.split("/")[2];
     if (via === "PUT perfil") {
+      if (S.perfil?.peso !== b.peso) S.pesos[q.get("hoy")] = b.peso;
       S.perfil = b; res = objetivo(b); S.objetivos[q.get("hoy")] = res;
     } else if (via === "POST alimentos") {
       const nombre = b.nombre.trim();
@@ -77,19 +102,32 @@ function crearMotor(C, leer, guardar) {
     } else if (via === "POST entradas") {
       const a = alimentos().find(x => x.id === b.alimento_id) || falla("Ese alimento no existe");
       S.objetivos[b.dia] ||= objetivo(S.perfil);
-      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos };
+      const e = { id: S.id++, dia: b.dia, comida: b.comida, nombre: a.nombre, grupo: a.grupo, gramos: b.gramos, hora: b.hora || null };
       for (const m of M) e[m] = r1(a[m] * b.gramos / 100);
       S.entradas.push(e); res = { id: e.id };
     } else if (via === "DELETE entradas") {
-      const id = Number(u.pathname.split("/")[2]); S.entradas = S.entradas.filter(e => e.id !== id);
+      S.entradas = S.entradas.filter(e => e.id !== Number(ultimo));
+    } else if (via === "PUT peso") {
+      S.pesos[b.dia] = b.peso; aplicarPeso(q.get("hoy")); res = b;
+    } else if (via === "DELETE peso") {
+      if (Object.keys(S.pesos).length < 2) falla("Tiene que quedar al menos un peso");
+      delete S.pesos[ultimo]; aplicarPeso(q.get("hoy"));
+    } else if (via === "PUT agua") {
+      S.agua[b.dia] = b.ml; res = b;
+    } else if (via === "POST ejercicios") {
+      const e = { id: S.id++, dia: b.dia, hora: b.hora || null, tipo: b.tipo, minutos: b.minutos,
+        kcal: Math.round(C.ejercicios[b.tipo][1] * S.perfil.peso * b.minutos / 60) };
+      S.ejercicios.push(e); res = { id: e.id, kcal: e.kcal };
+    } else if (via === "DELETE ejercicios") {
+      S.ejercicios = S.ejercicios.filter(e => e.id !== Number(ultimo));
     }
     guardar(S); return res;
   }
   return {
     api,
     vacia: () => !S.perfil,
-    reiniciar() { S = vacio(); guardar(S); },
-    copia: () => JSON.stringify({ app: "ascua", version: 1, datos: S }),
+    reiniciar() { poner(null); guardar(S); },
+    copia: () => JSON.stringify({ app: "ascua", version: 2, datos: S }),
     restaurar(texto) {
       const mal = () => falla("Ese archivo no es una copia de Ascua");
       let d; try { d = JSON.parse(texto); } catch { mal(); }
@@ -98,8 +136,11 @@ function crearMotor(C, leer, guardar) {
         || !["edad", "altura", "peso"].every(k => num(x.perfil[k])) || !x.objetivos || !Array.isArray(x.propios) || !Array.isArray(x.entradas)
         || ![...x.entradas, ...x.propios].every(e => typeof e.nombre === "string" && M.every(m => num(e[m])))
         || !x.entradas.every(e => num(e.id) && num(e.gramos) && /^\d{4}-\d\d-\d\d$/.test(e.dia))
+        || ![...x.entradas, ...(x.ejercicios || [])].every(e => e.hora == null || /^\d\d:\d\d$/.test(e.hora))
+        || ![x.pesos, x.agua].every(o => Object.entries(o || {}).every(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && num(v)))
+        || !(x.ejercicios || []).every(e => num(e.id) && C.ejercicios[e.tipo] && num(e.minutos) && num(e.kcal) && /^\d{4}-\d\d-\d\d$/.test(e.dia))
         || !x.propios.every(a => num(a.racion_g)) || !Object.values(x.objetivos).every(o => M.every(m => num(o[m])))) mal();
-      S = { ...vacio(), ...x, extra: 0, id: 1 + Math.max(Number(x.id) || 0, ...x.entradas.map(e => e.id)) }; guardar(S);
+      poner({ ...x, extra: 0, id: 1 + Math.max(Number(x.id) || 0, ...x.entradas.map(e => e.id)) }); guardar(S);
     },
     etapaSiguiente(hoy) {
       const j = estado(hoy, hoy).juego;
