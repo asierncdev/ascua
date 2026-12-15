@@ -1,0 +1,11 @@
+services:
+  ascua:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+    # Solo accesible desde este ordenador: la app aún no pide contraseña.
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["datos:/srv/data"]
+volumes:
+  datos:

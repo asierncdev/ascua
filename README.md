@@ -1,0 +1,55 @@
+# Ascua
+
+Diario de calorías con una mascota de fuego que crece cuando apuntas lo que comes.
+Es una web instalable (PWA) con un servidor pequeño en Python. Pensada para una sola persona.
+
+## Arrancarla
+
+Con Docker:
+
+    docker compose up -d --build
+
+Sin Docker, en Windows (PowerShell, con Python 3.11 o posterior):
+
+    py -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    .venv\Scripts\python -m uvicorn app.main:app
+
+En Linux:
+
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    .venv/bin/uvicorn app.main:app
+
+Abre http://localhost:8000.
+
+**No la publiques en internet todavía:** aún no pide contraseña. Por eso solo
+responde en el propio ordenador.
+
+## Estado
+
+- [x] Perfil y objetivo diario
+- [x] Diario de comidas, con catálogo y alimentos propios
+- [x] Mascota, niveles y misiones
+- [ ] Escáner con la cámara (IA) y código de barras
+- [ ] Recetas según lo que queda del día
+- [ ] Contraseña, HTTPS e instalación en los móviles
+
+## Cómo está hecha
+
+| Archivo | Qué hace |
+|---|---|
+| `app/nutrition.py` | Objetivo diario (Mifflin-St Jeor) y sus mínimos de seguridad |
+| `app/game.py` | Misiones, experiencia y etapas de la mascota |
+| `app/foods.py` | Catálogo inicial, con valores orientativos |
+| `app/db.py` | Base de datos SQLite, en `data/ascua.db` |
+| `app/main.py` | API |
+| `static/` | Interfaz, sin paso de compilación |
+
+Dos reglas que conviene mantener: ninguna misión premia comer menos y la mascota
+nunca enferma ni muere. La experiencia se calcula a partir del diario, no se guarda.
+
+## Pruebas
+
+    pip install -r requirements-dev.txt
+    python -m pytest
