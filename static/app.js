@@ -209,7 +209,7 @@ async function pintarProgreso() {
     <p class="nota">Las medias cuentan solo los días apuntados. Hoy no entra en las de comida hasta que termine.</p></section>
   <section><h2>Peso</h2><div id="g-peso" class="grafica"></div>
     ${pesos.length > 1 ? `<p class="nota">${cambio ? `${cambio > 0 ? "+" : "−"}${n(Math.abs(cambio), 1)} kg` : "Sin cambios"} desde el ${corto(pesos[0].dia, { day: "numeric", month: "long" })}. Es normal que varíe uno o dos kilos de un día a otro.</p>` : `<p class="nota">Apunta tu peso de vez en cuando y aquí verás cómo cambia.</p>`}
-    <button class="secundario" id="peso">Apuntar peso</button></section>
+    <button class="secundario" id="apuntar-peso">Apuntar peso</button></section>
   <section><h2>Calorías</h2><div id="g-kcal" class="grafica"></div><p class="nota">La línea discontinua es tu objetivo de cada día.</p></section>
   <section><h2>Agua</h2><div id="g-agua" class="grafica"></div></section>
   <section><h2>Ejercicio</h2><div id="g-ejercicio" class="grafica"></div></section>
@@ -225,7 +225,7 @@ async function pintarProgreso() {
   };
   graficas(); addEventListener("resize", graficas); parar = () => removeEventListener("resize", graficas);
   vista.querySelectorAll("[name=rango]").forEach(r => r.onchange = () => { rango = Number(r.value); pintar(); });
-  $("#peso").onclick = apuntarPeso;
+  $("#apuntar-peso").onclick = apuntarPeso;
   vista.querySelectorAll("[data-quitar-peso]").forEach(b => b.onclick = async () => {
     try { await api(`peso/${b.dataset.quitarPeso}?hoy=${hoy()}`, "DELETE"); } catch (e) { avisar(e.message); }
     cargar();

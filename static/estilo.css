@@ -106,7 +106,7 @@ input,select{width:100%;min-height:3rem;border:2px solid #7F8DB8;border-radius:0
 .linea{stroke:var(--cobalto);stroke-width:2;fill:none;stroke-linejoin:round}
 circle{fill:var(--cobalto);stroke:#fff;stroke-width:2}
 circle.elegida{fill:var(--brasa)}
-#peso{margin-top:.75rem}
+#apuntar-peso{margin-top:.75rem}
 summary{min-height:2.75rem;display:flex;align-items:center;font-weight:650;cursor:pointer;border-top:1px solid var(--junta)}
 .tabla{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:.875rem;text-align:right}
